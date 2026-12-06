@@ -10,12 +10,12 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
   - `observability/banking-observability/` — OpenTelemetry + Micrometer + Prometheus metrics
   - `frontend/shared-kit/` — React 19 + Zustand 5 (`persist`, `devtools`, `immer`, `redux`, `combine`, `subscribeWithSelector`) + 15 shared hooks + `BankingShell`
 - **6 Independent Business POCs**:
-  1. `poc-1-account-management/` — Digital Banking & Account Onboarding (`:8081`, `:3001`)
-  2. `poc-2-payment-platform/` — Real-Time Payment, Ledger & Outbox (`:8082`, `:3002`)
-  3. `poc-3-integration-platform/` — Core Banking Middleware with 28 Camel EIPs & Spring Integration (`:8083`, `:3003`)
-  4. `poc-4-settlement-platform/` — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084`, `:3004`)
-  5. `poc-5-fraud-engine/` — Real-Time Fraud Engine with Kafka Streams (`KStream`, `KTable`, Tumbling Window + Grace Period) (`:8086`, `:3005`)
-  6. `poc-6-itsm-automation/` — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087`, `:3006`)
+  1. [poc-1-account-management/](poc-1-account-management/README.md) — Digital Banking & Account Onboarding (`:8081`, `:3001`)
+  2. [poc-2-payment-platform/](poc-2-payment-platform/README.md) — Real-Time Payment, Ledger & Outbox (`:8082`, `:3002`)
+  3. [poc-3-integration-platform/](poc-3-integration-platform/README.md) — Core Banking Middleware with 28 Camel EIPs & Spring Integration (`:8083`, `:3003`)
+  4. [poc-4-settlement-platform/](poc-4-settlement-platform/README.md) — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084`, `:3004`)
+  5. [poc-5-fraud-engine/](poc-5-fraud-engine/README.md) — Real-Time Fraud Engine with Kafka Streams (`:8086`) + **WebFlux Reactive SSE (`:8088`)** + UI (`:3005`)
+  6. [poc-6-itsm-automation/](poc-6-itsm-automation/README.md) — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087`, `:3006`)
 - **`infrastructure/`**: Docker multi-stage build, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
 
 ## Quick Start
