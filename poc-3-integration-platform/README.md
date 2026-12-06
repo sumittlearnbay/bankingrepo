@@ -26,7 +26,7 @@ Connects external banking partners (ISO/SWIFT XML & JSON feeds) to core banking 
 ## 3. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-3-integration-platform/integration-hub-service -am
+..\build.ps1 test -pl poc-3-integration-platform/integration-hub-service -am
 npm --prefix frontend run build
 ```
 

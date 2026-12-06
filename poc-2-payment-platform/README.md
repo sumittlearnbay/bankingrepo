@@ -51,7 +51,7 @@ flowchart LR
 ## 4. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-2-payment-platform/payment-platform-service -am
+..\build.ps1 test -pl poc-2-payment-platform/payment-platform-service -am
 npm --prefix frontend run build
 ```
 

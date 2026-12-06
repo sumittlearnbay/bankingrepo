@@ -25,7 +25,7 @@
 ## 2. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-5-fraud-engine/fraud-engine-service,poc-5-fraud-engine/fraud-reactive-stream-service -am
+..\build.ps1 test -pl poc-5-fraud-engine/fraud-engine-service,poc-5-fraud-engine/fraud-reactive-stream-service -am
 npm --prefix frontend run build
 ```
 

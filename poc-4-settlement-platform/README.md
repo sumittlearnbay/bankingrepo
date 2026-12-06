@@ -33,7 +33,7 @@ flowchart TB
 ## 3. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-4-settlement-platform/settlement-service -am
+..\build.ps1 test -pl poc-4-settlement-platform/settlement-service -am
 npm --prefix frontend run build
 ```
 

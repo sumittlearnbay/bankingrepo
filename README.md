@@ -32,14 +32,22 @@ See **[COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md](COMPLETE_LLD_FLOW_AND_TECH_AR
 
 ```powershell
 # 1. Run full backend + pure React Hooks verification (JDK 21 + Vite 6)
-.erify-all.ps1
+.\verify-all.ps1
 
 # 2. Package all deployable boot JARs
-.uild.ps1 package -DskipTests
+.\build.ps1 package -DskipTests
 
 # 3. Start local shared infrastructure (Postgres, Kafka, Redis, Keycloak, OTel, Tempo, Prometheus, Grafana)
 docker compose -f infrastructure/compose/docker-compose.yml up -d
 ```
 
-## AWS EC2 Deployment
-See [infrastructure/aws-ec2/README.md](infrastructure/aws-ec2/README.md) for Terraform provisioning (`t3.xlarge`), cloud-init bootstrap (`user-data-ec2.sh`), Nginx edge routing (`nginx-ec2.conf`), and remote `deploy-ec2.ps1` / `deploy-ec2.sh`.
+## Kubernetes, Docker & AWS EC2 Locations
+All container, cluster, and cloud deployment artifacts live centrally under `infrastructure/` and `scripts/` so all 6 POCs share unified templates:
+
+| Stack | Exact Location(s) | Covers |
+| :--- | :--- | :--- |
+| **Kubernetes Namespaces & Storage** | [infrastructure/kubernetes/namespaces-and-storage.yaml](infrastructure/kubernetes/namespaces-and-storage.yaml) | Namespaces `poc-1`–`poc-6` (`istio-injection: enabled`) + PVCs |
+| **Helm Chart (K8s Templates & Values)** | [infrastructure/helm/banking-service/](infrastructure/helm/banking-service/Chart.yaml), [values-poc1.yaml](infrastructure/helm/banking-service/values-poc1.yaml)–[values-poc6.yaml](infrastructure/helm/banking-service/values-poc6.yaml), [values-poc5-reactive.yaml](infrastructure/helm/banking-service/values-poc5-reactive.yaml), [scripts/deploy-helm-all.ps1](scripts/deploy-helm-all.ps1) | `Deployment`, `Service`, `HPA`, `ConfigMap`, `Secret` for all 6 POCs + one-command deploy script |
+| **Istio Service Mesh** | [infrastructure/istio/banking-mesh-policies.yaml](infrastructure/istio/banking-mesh-policies.yaml), [infrastructure/istio/poc2-to-poc6-mesh.yaml](infrastructure/istio/poc2-to-poc6-mesh.yaml) | `STRICT` mTLS, Canary routing, fault injection |
+| **Docker & Compose** | [infrastructure/docker/Dockerfile.service](infrastructure/docker/Dockerfile.service), [.dockerignore](.dockerignore), [infrastructure/compose/docker-compose.yml](infrastructure/compose/docker-compose.yml), [infrastructure/compose/docker-compose.services.yml](infrastructure/compose/docker-compose.services.yml) | Multi-stage Java 21 image + infra stack + all 6 POCs (HTTP `8081`–`8088` & gRPC `9091`–`9096`) |
+| **AWS EC2 (Terraform + SSH + Nginx)** | [infrastructure/aws-ec2/README.md](infrastructure/aws-ec2/README.md), [terraform/main.tf](infrastructure/aws-ec2/terraform/main.tf), [user-data-ec2.sh](infrastructure/aws-ec2/user-data-ec2.sh), [deploy-ec2.ps1](infrastructure/aws-ec2/deploy-ec2.ps1), [deploy-ec2.sh](infrastructure/aws-ec2/deploy-ec2.sh), [docker-compose.ec2.yml](infrastructure/aws-ec2/docker-compose.ec2.yml), [nginx-ec2.conf](infrastructure/aws-ec2/nginx-ec2.conf) | `t3.xlarge` EC2 provisioning, cloud-init build/boot, SSE-capable Nginx edge proxy for all 6 POCs |

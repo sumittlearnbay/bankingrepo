@@ -29,7 +29,7 @@ flowchart LR
 ## 3. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-6-itsm-automation/itsm-automation-service -am
+..\build.ps1 test -pl poc-6-itsm-automation/itsm-automation-service -am
 npm --prefix frontend run build
 ```
 

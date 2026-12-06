@@ -483,8 +483,13 @@ classDiagram
 
 ## 6. Deployment LLD: AWS EC2, Docker Compose, Kubernetes, Helm & Istio
 
-- **AWS EC2 (`infrastructure/aws-ec2/`):**
-  - `terraform/main.tf` provisions a `t3.xlarge` EC2 instance + `40 GB gp3` EBS + Security Group (`22`, `80`, `8080-8088`, `3000-3006`).
-  - `user-data-ec2.sh` installs Docker, Compose v2, Java 21, Node, configures 4 GB swap, builds all 6 React Hooks `dist/` bundles, and starts `docker-compose.yml` + `docker-compose.services.yml` + `docker-compose.ec2.yml`.
-  - `nginx-ec2.conf` serves `/poc1/`–`/poc6/` static React bundles and reverse-proxies `/api/` to `api-gateway:8080` with `proxy_buffering off` so WebFlux SSE (`POC 2`, `POC 3`, `POC 5`) streams smoothly.
-- **Kubernetes, Helm & Istio (`infrastructure/helm/banking-service/`, `infrastructure/istio/`):** Reusable Helm chart with HPA, ConfigMap, Secrets, and Istio `STRICT` mTLS + Canary traffic splitting + Fault Injection policies.
+All deployment artifacts live centrally under `infrastructure/` and `scripts/` so all 6 POCs share standardized containers, Kubernetes charts, Istio mesh policies, and AWS EC2 automation:
+
+| Layer | Exact File / Folder Location | What It Defines |
+| :--- | :--- | :--- |
+| **Kubernetes Namespaces & Storage** | [infrastructure/kubernetes/namespaces-and-storage.yaml](infrastructure/kubernetes/namespaces-and-storage.yaml) | `poc-1` through `poc-6` namespaces (`istio-injection: enabled`) + PVCs |
+| **Helm Chart & Per-POC Values** | [infrastructure/helm/banking-service/Chart.yaml](infrastructure/helm/banking-service/Chart.yaml), `templates/` (`deployment.yaml`, `service.yaml`, `hpa.yaml`, `configmap.yaml`, `secret.yaml`), `values-poc1.yaml`–`values-poc6.yaml`, `values-poc5-reactive.yaml` | Reusable K8s workloads + autoscaling (`HPA`) for all 6 POCs & reactive stream |
+| **K8s One-Command Deploy** | [scripts/deploy-helm-all.ps1](scripts/deploy-helm-all.ps1) | Applies namespaces, Istio mesh policies, and `helm upgrade --install` across POC 1–6 |
+| **Istio Service Mesh** | [infrastructure/istio/banking-mesh-policies.yaml](infrastructure/istio/banking-mesh-policies.yaml), [infrastructure/istio/poc2-to-poc6-mesh.yaml](infrastructure/istio/poc2-to-poc6-mesh.yaml) | `STRICT` mTLS, Canary traffic splitting, and fault injection |
+| **Docker & Compose** | [infrastructure/docker/Dockerfile.service](infrastructure/docker/Dockerfile.service), [.dockerignore](.dockerignore), [infrastructure/compose/docker-compose.yml](infrastructure/compose/docker-compose.yml), [infrastructure/compose/docker-compose.services.yml](infrastructure/compose/docker-compose.services.yml) | Multi-stage Java 21 build + backing infra + all 6 POCs (HTTP `8081`–`8088` & gRPC `9091`–`9096`) |
+| **AWS EC2 + Terraform + Nginx** | [infrastructure/aws-ec2/README.md](infrastructure/aws-ec2/README.md), [terraform/main.tf](infrastructure/aws-ec2/terraform/main.tf), [variables.tf](infrastructure/aws-ec2/terraform/variables.tf), [outputs.tf](infrastructure/aws-ec2/terraform/outputs.tf), [user-data-ec2.sh](infrastructure/aws-ec2/user-data-ec2.sh), [deploy-ec2.ps1](infrastructure/aws-ec2/deploy-ec2.ps1), [deploy-ec2.sh](infrastructure/aws-ec2/deploy-ec2.sh), [docker-compose.ec2.yml](infrastructure/aws-ec2/docker-compose.ec2.yml), [nginx-ec2.conf](infrastructure/aws-ec2/nginx-ec2.conf) | `t3.xlarge` EC2 provisioning (`40 GB gp3`, SG ports `22`, `80`, `8080-8088`, `3000-3006`), `4 GB` swap + Node/Docker setup, `/poc1/`–`/poc6/` UI routing & `/api/` SSE proxy (`proxy_buffering off`) for **POC 1–6** |

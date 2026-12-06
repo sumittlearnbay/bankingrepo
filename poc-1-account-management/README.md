@@ -58,7 +58,7 @@ sequenceDiagram
 ## 4. Build, Test & Deployment
 
 ```powershell
-..uild.ps1 test -pl poc-1-account-management/account-platform-service -am
+..\build.ps1 test -pl poc-1-account-management/account-platform-service -am
 npm --prefix frontend run build
 ```
 
