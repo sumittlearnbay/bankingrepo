@@ -1,5 +1,11 @@
 package com.banking.poc6.reactive;
 
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.poc6.domain.ItsmDomain.IncidentTicket;
+import com.banking.poc6.domain.ItsmDomain.Severity;
+import org.reactivestreams.Publisher;
+import org.reactivestreams.Subscriber;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -20,12 +26,15 @@ public class ReactiveItsmNotifierService {
     public record IncidentStreamEvent(String sagaId, String signalType, String status, String timestamp) {}
 
     private final WebClient webClient;
+    private final IncidentFluxRepository incidentFluxRepo;
     private final Sinks.Many<IncidentStreamEvent> incidentSink = Sinks.many().multicast().onBackpressureBuffer(256, false);
 
     public ReactiveItsmNotifierService(
             WebClient.Builder builder,
+            IncidentFluxRepository incidentFluxRepo,
             @Value("${banking.poc6.pagerduty-url:http://localhost:8083}") String pagerDutyUrl) {
         this.webClient = builder.baseUrl(pagerDutyUrl).build();
+        this.incidentFluxRepo = incidentFluxRepo;
     }
 
     public Mono<PagerDutyAck> notifyPagerDutyWithWebClient(
@@ -45,11 +54,33 @@ public class ReactiveItsmNotifierService {
                 .doOnNext(ack -> emitIncidentEvent(incidentId, severity, ack.deliveryStatus()));
     }
 
+    public Mono<ReactivePipelineResult> executeReactiveItsmPipeline(String incidentId, ExchangeFunction customExchange) {
+        Mono<IncidentTicket> ensured = incidentFluxRepo.findByIdMono(incidentId)
+                .switchIfEmpty(Mono.defer(() -> incidentFluxRepo.saveMono(
+                        new IncidentTicket(incidentId, "FP-" + incidentId, "LATENCY_SPIKE", Severity.P1_CRITICAL)
+                )));
+
+        return ensured.flatMap(saved -> ReactiveOperatorsSupport.executeAllOperatorsDemo(
+                "POC6-ITSM",
+                incidentFluxRepo.findAllFlux().map(IncidentTicket::getIncidentId),
+                incidentFluxRepo.countMono(),
+                Mono.just(saved.getIncidentId()),
+                Mono.fromCallable(() -> saved.getSeverity().name() + ":" + saved.getStatus().name()),
+                notifyPagerDutyWithWebClient(saved.getIncidentId(), saved.getSeverity().name(), customExchange)
+                        .map(PagerDutyAck::deliveryStatus)
+        ));
+    }
+
     public void emitIncidentEvent(String sagaId, String signalType, String status) {
         incidentSink.tryEmitNext(new IncidentStreamEvent(sagaId, signalType, status, Instant.now().toString()));
     }
 
     public Flux<IncidentStreamEvent> streamIncidentEvents() {
         return incidentSink.asFlux();
+    }
+
+    public void subscribeIncidentEvents(Subscriber<? super IncidentStreamEvent> subscriber) {
+        Publisher<IncidentStreamEvent> publisher = incidentSink.asFlux();
+        publisher.subscribe(subscriber);
     }
 }

@@ -36,3 +36,5 @@ sequenceDiagram
 | **Deployment** | Docker, Helm (`values-poc6.yaml`), Istio, AWS EC2 (`poc6_itsm` DB + `/poc6/`) |
 
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
+
+- **Reactor & Flux Repository Layer:** Uses `IncidentFluxRepository` (`JpaFluxRepository` / `FluxRepository`) and exposes `/api/v1/incidents/reactive/pipeline` covering `Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, and `Publisher.subscribe(Subscriber)` backpressure.

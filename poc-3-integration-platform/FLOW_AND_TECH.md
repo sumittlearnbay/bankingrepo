@@ -27,3 +27,5 @@ flowchart TB
 | **Deployment** | Docker, Helm (`values-poc3.yaml`), Istio, AWS EC2 (`poc3_integration` DB + `/poc3/`) |
 
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
+
+- **Reactor & Flux Repository Layer:** Uses `IntegrationFluxRepository` (`JpaFluxRepository` / `FluxRepository`) and exposes `/api/v1/integration/reactive/pipeline` covering `Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, and `Publisher.subscribe(Subscriber)` backpressure.

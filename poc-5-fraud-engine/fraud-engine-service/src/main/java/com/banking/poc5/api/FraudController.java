@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -42,6 +43,12 @@ public class FraudController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<ReactiveRiskScore> reactiveScore(@RequestParam String accountId, @RequestParam BigDecimal amount) {
         return reactiveBridge.scoreWithReactiveEngineWebClient(accountId, amount, null);
+    }
+
+    @GetMapping("/reactive/pipeline")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "CASE-RX-1") String caseId) {
+        return reactiveBridge.executeReactiveFraudPipeline(caseId, null);
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

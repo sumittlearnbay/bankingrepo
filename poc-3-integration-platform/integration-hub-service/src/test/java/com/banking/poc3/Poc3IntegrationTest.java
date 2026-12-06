@@ -7,7 +7,12 @@ import com.banking.poc3.grpc.IntegrationGrpcServiceImpl;
 import com.banking.poc3.grpc.proto.GrpcDispatchReply;
 import com.banking.poc3.grpc.proto.GrpcDispatchRequest;
 import com.banking.poc3.grpc.proto.IntegrationGrpcServiceGrpc;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.poc3.domain.IntegrationDomain.IntegrationDispatchRecord;
+import com.banking.poc3.reactive.IntegrationFluxRepository;
 import com.banking.poc3.reactive.ReactivePartnerWebClientService;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc3.reactive.ReactivePartnerWebClientService.PartnerDispatchRequest;
 import com.banking.poc3.service.IntegrationSagaService;
 import io.grpc.ManagedChannel;
@@ -49,6 +54,7 @@ class Poc3IntegrationTest {
     @Autowired private IntegrationSagaService sagaService;
     @Autowired private ProducerTemplate camel;
     @Autowired private ReactivePartnerWebClientService reactivePartner;
+    @Autowired private IntegrationFluxRepository integrationFluxRepo;
     @Autowired private IntegrationGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
 
@@ -114,5 +120,22 @@ class Poc3IntegrationTest {
         gqlTester.document("query { integrationStatus { hubName } }")
                 .execute()
                 .path("integrationStatus.hubName").entity(String.class).isEqualTo("POC3_INTEGRATION_HUB");
+
+        StepVerifier.create(integrationFluxRepo.saveAllFlux(Flux.just(
+                new IntegrationDispatchRecord("DISP-FLUX-1", "FEDWIRE", "JSON", "DISPATCHED")
+        ))).expectNextCount(1).verifyComplete();
+
+        StepVerifier.create(reactivePartner.executeReactiveIntegrationPipeline("DISP-FLUX-1", null))
+                .assertNext(res -> {
+                    assertEquals("POC3-INTEGRATION", res.domain());
+                    assertTrue(res.monoZipSummary().contains("DISP-FLUX-1"));
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 1);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<IntegrationDispatchRecord> dispPub = integrationFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(dispPub, 1).size() >= 1);
     }
 }

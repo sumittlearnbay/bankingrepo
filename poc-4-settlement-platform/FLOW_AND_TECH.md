@@ -25,3 +25,5 @@ flowchart TB
 | **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc4-settlement.json`), Docker, Helm (`values-poc4.yaml`), Istio, AWS EC2 (`poc4_settlement` DB + `/poc4/`) |
 
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
+
+- **Reactor & Flux Repository Layer:** Uses `SettlementFluxRepository` (`JpaFluxRepository` / `FluxRepository`) and exposes `/api/v1/settlements/reactive/pipeline` covering `Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, and `Publisher.subscribe(Subscriber)` backpressure.

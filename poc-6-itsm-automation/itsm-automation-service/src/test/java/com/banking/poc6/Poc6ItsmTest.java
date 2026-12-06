@@ -8,7 +8,11 @@ import com.banking.poc6.grpc.ItsmGrpcServiceImpl;
 import com.banking.poc6.grpc.proto.GrpcAlertRequest;
 import com.banking.poc6.grpc.proto.GrpcIncidentReply;
 import com.banking.poc6.grpc.proto.ItsmGrpcServiceGrpc;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.poc6.reactive.IncidentFluxRepository;
 import com.banking.poc6.reactive.ReactiveItsmNotifierService;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc6.service.IncidentAutomationSagaService;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -51,6 +55,7 @@ class Poc6ItsmTest {
     @Autowired private ItsmGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
     @Autowired private ReactiveItsmNotifierService reactiveNotifier;
+    @Autowired private IncidentFluxRepository incidentFluxRepo;
 
     @Test
     void verifiesHttp500DbPoolP1P2DeduplicationAndRecoveryAudit() {
@@ -110,5 +115,22 @@ class Poc6ItsmTest {
         StepVerifier.create(reactiveNotifier.notifyPagerDutyWithWebClient("INC-2", "P1_CRITICAL", stubDown))
                 .assertNext(ack -> assertEquals("ESCALATED_FALLBACK", ack.deliveryStatus()))
                 .verifyComplete();
+
+        StepVerifier.create(incidentFluxRepo.saveAllFlux(Flux.just(
+                new IncidentTicket("INC-FLUX-1", "FP-FLUX-1", "CPU_SPIKE", Severity.P1_CRITICAL)
+        ))).expectNextCount(1).verifyComplete();
+
+        StepVerifier.create(reactiveNotifier.executeReactiveItsmPipeline("INC-FLUX-1", null))
+                .assertNext(res -> {
+                    assertEquals("POC6-ITSM", res.domain());
+                    assertTrue(res.monoZipSummary().contains("INC-FLUX-1"));
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 1);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<IncidentTicket> incPub = incidentFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(incPub, 1).size() >= 1);
     }
 }

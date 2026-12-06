@@ -1,5 +1,11 @@
 package com.banking.poc4.reactive;
 
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.poc4.domain.SettlementDomain.SettlementRecord;
+import com.banking.poc4.domain.SettlementDomain.SettlementState;
+import org.reactivestreams.Publisher;
+import org.reactivestreams.Subscriber;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -21,12 +27,15 @@ public class ReactiveSettlementNotifierService {
     public record SettlementStreamEvent(String settlementId, String amount, String status, String timestamp) {}
 
     private final WebClient webClient;
+    private final SettlementFluxRepository settlementFluxRepo;
     private final Sinks.Many<SettlementStreamEvent> settlementSink = Sinks.many().multicast().onBackpressureBuffer(256, false);
 
     public ReactiveSettlementNotifierService(
             WebClient.Builder builder,
+            SettlementFluxRepository settlementFluxRepo,
             @Value("${banking.poc4.clearing-url:http://localhost:8083}") String clearingUrl) {
         this.webClient = builder.baseUrl(clearingUrl).build();
+        this.settlementFluxRepo = settlementFluxRepo;
     }
 
     public Mono<ClearingHouseAck> notifyClearingHouseWithWebClient(
@@ -46,11 +55,33 @@ public class ReactiveSettlementNotifierService {
                 .doOnNext(ack -> emitSettlementEvent(settlementId, amount.toPlainString(), ack.status()));
     }
 
+    public Mono<ReactivePipelineResult> executeReactiveSettlementPipeline(String settlementId, ExchangeFunction customExchange) {
+        Mono<SettlementRecord> ensured = settlementFluxRepo.findByIdMono(settlementId)
+                .switchIfEmpty(Mono.defer(() -> settlementFluxRepo.saveMono(
+                        new SettlementRecord(settlementId, new BigDecimal("850.00"), SettlementState.RESERVED)
+                )));
+
+        return ensured.flatMap(saved -> ReactiveOperatorsSupport.executeAllOperatorsDemo(
+                "POC4-SETTLEMENT",
+                settlementFluxRepo.findAllFlux().map(SettlementRecord::getSettlementId),
+                settlementFluxRepo.countMono(),
+                Mono.just(saved.getSettlementId()),
+                Mono.fromCallable(() -> saved.getState().name() + ":" + saved.getAmount()),
+                notifyClearingHouseWithWebClient(saved.getSettlementId(), saved.getAmount(), customExchange)
+                        .map(ClearingHouseAck::status)
+        ));
+    }
+
     public void emitSettlementEvent(String settlementId, String amount, String status) {
         settlementSink.tryEmitNext(new SettlementStreamEvent(settlementId, amount, status, Instant.now().toString()));
     }
 
     public Flux<SettlementStreamEvent> streamSettlementEvents() {
         return settlementSink.asFlux();
+    }
+
+    public void subscribeSettlementEvents(Subscriber<? super SettlementStreamEvent> subscriber) {
+        Publisher<SettlementStreamEvent> publisher = settlementSink.asFlux();
+        publisher.subscribe(subscriber);
     }
 }

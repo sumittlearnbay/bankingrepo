@@ -32,6 +32,7 @@ flowchart LR
 
 ## 3. Shared Platform, Lab & Deployment Tech Stack
 
+- **Shared Reactor & JPA Flux Bridge (`saga-orchestrator/`):** `FluxRepository<T, ID>`, `JpaFluxRepository<T, ID>` (wrapping `JpaRepository` on `Schedulers.boundedElastic()`), and `ReactiveOperatorsSupport` (`Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, `Publisher.subscribe` with `Subscription.request(n)` backpressure) wired across all 6 POCs (`*FluxRepository` + `/reactive/pipeline`).
 - **Java/Spring Advanced Lab (`java-spring-lab/`):** Java 17 `--release 17`, Java 21 (`SequencedCollection`, record patterns, Virtual Threads), Spring Core & all 8 Spring Templates/Clients, and **Spring Proxy vs AspectJ CTW `@Transactional`**.
 - **Shared Frontend Kit ([UI_AND_HOOKS.md](shared-platform/frontend/shared-kit/UI_AND_HOOKS.md) · [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md)):** Pure React 19 Hooks (`.js`/`.jsx`, zero TypeScript) — all 6 Zustand 5 middlewares + 16 custom hooks.
 - **Deployment & Observability (`infrastructure/`):** Multi-stage Docker (`Dockerfile.service`), Docker Compose (`docker-compose.yml` + `docker-compose.services.yml` with HTTP & gRPC ports `9091`–`9096`), **AWS EC2 (`infrastructure/aws-ec2/`)**, Kubernetes + Helm, Istio mTLS/Canary/Fault-Injection, OpenTelemetry, Tempo, Prometheus, Grafana.

@@ -1,5 +1,10 @@
 package com.banking.poc5.reactive;
 
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.poc5.domain.FraudDomain.FraudCaseRecord;
+import org.reactivestreams.Publisher;
+import org.reactivestreams.Subscriber;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -21,12 +26,15 @@ public class ReactiveFraudBridgeService {
     public record FraudStreamEvent(String sagaId, String accountId, int riskScore, String status, String timestamp) {}
 
     private final WebClient webClient;
+    private final FraudFluxRepository fraudFluxRepo;
     private final Sinks.Many<FraudStreamEvent> fraudSink = Sinks.many().multicast().onBackpressureBuffer(256, false);
 
     public ReactiveFraudBridgeService(
             WebClient.Builder builder,
+            FraudFluxRepository fraudFluxRepo,
             @Value("${banking.poc5.reactive-url:http://localhost:8088}") String reactiveUrl) {
         this.webClient = builder.baseUrl(reactiveUrl).build();
+        this.fraudFluxRepo = fraudFluxRepo;
     }
 
     public Mono<ReactiveRiskScore> scoreWithReactiveEngineWebClient(
@@ -49,11 +57,33 @@ public class ReactiveFraudBridgeService {
                 ));
     }
 
+    public Mono<ReactivePipelineResult> executeReactiveFraudPipeline(String caseId, ExchangeFunction customExchange) {
+        Mono<FraudCaseRecord> ensured = fraudFluxRepo.findByIdMono(caseId)
+                .switchIfEmpty(Mono.defer(() -> fraudFluxRepo.saveMono(
+                        new FraudCaseRecord(caseId, "ACC-" + caseId, 35, "ALLOW")
+                )));
+
+        return ensured.flatMap(saved -> ReactiveOperatorsSupport.executeAllOperatorsDemo(
+                "POC5-FRAUD",
+                fraudFluxRepo.findAllFlux().map(FraudCaseRecord::getCaseId),
+                fraudFluxRepo.countMono(),
+                Mono.just(saved.getCaseId()),
+                Mono.fromCallable(() -> saved.getAccountId() + ":" + saved.getDecision()),
+                scoreWithReactiveEngineWebClient(saved.getAccountId(), new BigDecimal("500.00"), customExchange)
+                        .map(ReactiveRiskScore::decision)
+        ));
+    }
+
     public void emitFraudEvent(String sagaId, String accountId, int riskScore, String status) {
         fraudSink.tryEmitNext(new FraudStreamEvent(sagaId, accountId, riskScore, status, Instant.now().toString()));
     }
 
     public Flux<FraudStreamEvent> streamFraudEvents() {
         return fraudSink.asFlux();
+    }
+
+    public void subscribeFraudEvents(Subscriber<? super FraudStreamEvent> subscriber) {
+        Publisher<FraudStreamEvent> publisher = fraudSink.asFlux();
+        publisher.subscribe(subscriber);
     }
 }

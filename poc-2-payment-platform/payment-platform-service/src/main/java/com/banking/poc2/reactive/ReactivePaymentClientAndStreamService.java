@@ -1,5 +1,10 @@
 package com.banking.poc2.reactive;
 
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.poc2.domain.PaymentDomain.PaymentOrder;
+import org.reactivestreams.Publisher;
+import org.reactivestreams.Subscriber;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -21,12 +26,15 @@ public class ReactivePaymentClientAndStreamService {
     public record PaymentStreamEvent(String paymentId, String sender, String receiver, BigDecimal amount, String status, Instant timestamp) {}
 
     private final WebClient webClient;
+    private final PaymentFluxRepository paymentFluxRepo;
     private final Sinks.Many<PaymentStreamEvent> paymentSink = Sinks.many().multicast().onBackpressureBuffer(256, false);
 
     public ReactivePaymentClientAndStreamService(
             WebClient.Builder webClientBuilder,
+            PaymentFluxRepository paymentFluxRepo,
             @Value("${banking.poc2.fx-risk-base-url:http://localhost:8088}") String fxRiskBaseUrl) {
         this.webClient = webClientBuilder.baseUrl(fxRiskBaseUrl).build();
+        this.paymentFluxRepo = paymentFluxRepo;
     }
 
     /**
@@ -53,11 +61,33 @@ public class ReactivePaymentClientAndStreamService {
                 ));
     }
 
+    public Mono<ReactivePipelineResult> executeReactivePaymentPipeline(String paymentId, ExchangeFunction customExchange) {
+        Mono<PaymentOrder> ensured = paymentFluxRepo.findByIdMono(paymentId)
+                .switchIfEmpty(Mono.defer(() -> paymentFluxRepo.saveMono(
+                        new PaymentOrder(paymentId, "W-RX-A", "W-RX-B", new BigDecimal("250.00"))
+                )));
+
+        return ensured.flatMap(saved -> ReactiveOperatorsSupport.executeAllOperatorsDemo(
+                "POC2-PAYMENT",
+                paymentFluxRepo.findAllFlux().map(PaymentOrder::getPaymentId),
+                paymentFluxRepo.countMono(),
+                Mono.just(saved.getPaymentId()),
+                Mono.fromCallable(() -> saved.getStatus().name()),
+                evaluatePreCheckWithWebClient("W-RX-A", new BigDecimal("250.00"), customExchange)
+                        .map(PreCheckQuote::status)
+        ));
+    }
+
     public void emitPaymentEvent(PaymentStreamEvent event) {
         paymentSink.tryEmitNext(event);
     }
 
     public Flux<PaymentStreamEvent> streamPayments() {
         return paymentSink.asFlux();
+    }
+
+    public void subscribePaymentEvents(Subscriber<? super PaymentStreamEvent> subscriber) {
+        Publisher<PaymentStreamEvent> publisher = paymentSink.asFlux();
+        publisher.subscribe(subscriber);
     }
 }

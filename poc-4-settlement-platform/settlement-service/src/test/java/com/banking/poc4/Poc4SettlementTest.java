@@ -7,7 +7,11 @@ import com.banking.platform.saga.SagaRepositories.SagaStateRepository;
 import com.banking.poc4.domain.SettlementDomain.*;
 import com.banking.poc4.grpc.SettlementGrpcServiceImpl;
 import com.banking.poc4.grpc.proto.*;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
 import com.banking.poc4.reactive.ReactiveSettlementNotifierService;
+import com.banking.poc4.reactive.SettlementFluxRepository;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc4.service.SettlementSagaService;
 import com.banking.poc4.xa.TwoPhaseCommitCoordinator;
 import io.grpc.ManagedChannel;
@@ -57,6 +61,7 @@ class Poc4SettlementTest {
     @Autowired private SettlementGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
     @Autowired private ReactiveSettlementNotifierService reactiveNotifier;
+    @Autowired private SettlementFluxRepository settlementFluxRepo;
 
     @Test
     void verifiesXaTwoPhaseCommitRollbackAndCommitPlusSagaOutboxAndReconciliation() throws Exception {
@@ -132,5 +137,23 @@ class Poc4SettlementTest {
         StepVerifier.create(reactiveNotifier.notifyClearingHouseWithWebClient("SET-RX-2", new BigDecimal("900"), stubDown))
                 .assertNext(ack -> assertEquals("QUEUED_RECONCILIATION", ack.status()))
                 .verifyComplete();
+
+        StepVerifier.create(settlementFluxRepo.saveAllFlux(Flux.just(
+                new SettlementRecord("SET-FLUX-1", new BigDecimal("600.00"), SettlementState.RESERVED)
+        ))).expectNextCount(1).verifyComplete();
+
+        StepVerifier.create(reactiveNotifier.executeReactiveSettlementPipeline("SET-FLUX-1", null))
+                .assertNext(res -> {
+                    assertEquals("POC4-SETTLEMENT", res.domain());
+                    assertTrue(res.monoZipSummary().contains("SET-FLUX-1"));
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 1);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<SettlementRecord> setPub = settlementFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(setPub, 1).size() >= 1);
+        StepVerifier.create(settlementFluxRepo.deleteByIdMono("SET-FLUX-1")).verifyComplete();
     }
 }

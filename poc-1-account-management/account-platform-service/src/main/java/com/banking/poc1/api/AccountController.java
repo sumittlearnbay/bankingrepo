@@ -8,6 +8,7 @@ import com.banking.poc1.reactive.ReactiveAccountKycService.KycExternalCheck;
 import com.banking.poc1.service.OnboardingSagaService;
 import org.springframework.http.MediaType;
 import reactor.core.publisher.Flux;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
 import reactor.core.publisher.Mono;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -63,6 +64,12 @@ public class AccountController {
     @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
     public Mono<KycExternalCheck> reactiveKycCheck(@RequestParam String email) {
         return reactiveKyc.verifyKycWithWebClient(email, null);
+    }
+
+    @GetMapping("/reactive/pipeline")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "ACC-RX-1") String accountId) {
+        return reactiveKyc.executeReactiveAccountPipeline(accountId, null);
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

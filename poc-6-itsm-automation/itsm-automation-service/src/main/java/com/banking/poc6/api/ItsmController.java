@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -52,6 +53,12 @@ public class ItsmController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<PagerDutyAck> notifyReactive(@RequestParam String incidentId, @RequestParam String severity) {
         return reactiveNotifier.notifyPagerDutyWithWebClient(incidentId, severity, null);
+    }
+
+    @GetMapping("/reactive/pipeline")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "INC-RX-1") String incidentId) {
+        return reactiveNotifier.executeReactiveItsmPipeline(incidentId, null);
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

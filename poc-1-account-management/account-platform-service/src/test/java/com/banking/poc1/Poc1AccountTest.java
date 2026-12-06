@@ -7,7 +7,11 @@ import com.banking.platform.saga.SagaRepositories.SagaStateRepository;
 import com.banking.poc1.domain.AccountDomain.*;
 import com.banking.poc1.grpc.AccountGrpcServiceImpl;
 import com.banking.poc1.grpc.proto.*;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.poc1.reactive.AccountFluxRepository;
 import com.banking.poc1.reactive.ReactiveAccountKycService;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc1.service.OnboardingSagaService;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -72,6 +76,7 @@ class Poc1AccountTest {
     @Autowired private AccountGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
     @Autowired private ReactiveAccountKycService reactiveKyc;
+    @Autowired private AccountFluxRepository accountFluxRepo;
 
     @Test
     void verifiesOnboardingSagaCompensationIdempotencyAndConcurrentUpdates() throws Exception {
@@ -168,5 +173,28 @@ class Poc1AccountTest {
         StepVerifier.create(reactiveKyc.verifyKycWithWebClient("sanctioned@bank.local", stubDown))
                 .assertNext(res -> assertEquals("REJECTED", res.decision()))
                 .verifyComplete();
+
+        // 4. JpaFluxRepository + full Mono/Flux/Publisher.subscribe pipeline
+        StepVerifier.create(accountFluxRepo.saveAllFlux(Flux.just(
+                new BankAccountEntity("ACC-FLUX-1", "C-F1", "USD", new BigDecimal("100.00")),
+                new BankAccountEntity("ACC-FLUX-2", "C-F2", "USD", new BigDecimal("200.00"))
+        ))).expectNextCount(2).verifyComplete();
+
+        StepVerifier.create(reactiveKyc.executeReactiveAccountPipeline("ACC-FLUX-1", stubOk))
+                .assertNext(res -> {
+                    assertEquals("POC1-ACCOUNT", res.domain());
+                    assertTrue(res.monoZipSummary().contains("ACC-FLUX-1"));
+                    assertFalse(res.concatSequence().isEmpty());
+                    assertEquals(2, res.mergeResults().size());
+                    assertEquals(3, res.zippedPairs().size());
+                    assertEquals(2, res.bufferedBatches().size());
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 2);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<BankAccountEntity> accPub = accountFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(accPub, 1).size() >= 2);
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -53,6 +54,12 @@ public class PaymentController {
     @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
     public Mono<PreCheckQuote> reactiveQuote(@RequestParam String sender, @RequestParam BigDecimal amount) {
         return reactiveClient.evaluatePreCheckWithWebClient(sender, amount, null);
+    }
+
+    @GetMapping("/reactive/pipeline")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "PAY-RX-1") String paymentId) {
+        return reactiveClient.executeReactivePaymentPipeline(paymentId, null);
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

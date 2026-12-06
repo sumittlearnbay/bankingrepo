@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -37,6 +38,12 @@ public class IntegrationController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<PartnerDispatchAck> dispatchReactive(@RequestBody PartnerDispatchRequest req) {
         return reactivePartner.dispatchReactive(req, null);
+    }
+
+    @GetMapping("/reactive/pipeline")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "DISP-RX-1") String dispatchId) {
+        return reactivePartner.executeReactiveIntegrationPipeline(dispatchId, null);
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

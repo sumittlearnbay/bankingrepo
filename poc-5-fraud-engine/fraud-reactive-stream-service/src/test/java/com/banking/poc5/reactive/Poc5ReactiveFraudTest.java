@@ -82,5 +82,12 @@ class Poc5ReactiveFraudTest {
                 new FraudEvaluationRequest("ACC-WATCH", new BigDecimal("500"), "GB"), watchlistHit))
                 .assertNext(evt -> assertEquals("HOLD_HIGH_RISK", evt.decision()))
                 .verifyComplete();
+
+        StepVerifier.create(scoringService.executeReactiveOperatorsPipeline("ACC-WATCH"))
+                .assertNext(rep -> {
+                    assertEquals("ACC-WATCH@NETTY-WEBFLUX", rep.zipSummary());
+                    assertEquals(60, rep.reducedRisk());
+                    assertEquals(rep.concatStages(), rep.subscribedFromPublisher());
+                }).verifyComplete();
     }
 }

@@ -5,7 +5,7 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
 - **`shared-platform/`**:
   - `security/` (`jwt-security`, `oauth2-client`) — RS256 JWT validation (iss/aud/exp/JTI revocation), Keycloak RBAC, OAuth2 M2M client credentials relay
   - `api-gateway/` — Spring Cloud Gateway Server WebFlux (`2026.0.0`) routing POCs 1–6
-  - `saga-framework/saga-orchestrator/` — Reusable persistent Saga orchestrator with retries, timeouts, idempotency, reverse compensation, restart `RecoveryManager`, audit history, and DLQ
+  - `saga-framework/saga-orchestrator/` — Reusable persistent Saga orchestrator (`SagaOrchestrator`, `RecoveryManager`, audit, DLQ) + **`FluxRepository` / `JpaFluxRepository`** (JPA-to-Reactor `Mono`/`Flux` bridge) & **`ReactiveOperatorsSupport`** (`Mono.zip`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `Publisher.subscribe` backpressure)
   - `messaging/` (`kafka-common`, `camel-common`) — Kafka envelopes + Lettuce Sync/Async/Reactive + Distributed Lock + Streams facade + Camel DLQ base
   - `observability/banking-observability/` — OpenTelemetry + Micrometer + Prometheus metrics
   - `frontend/shared-kit/` — React 19 + Zustand 5 (`persist`, `devtools`, `immer`, `redux`, `combine`, `subscribeWithSelector`) + 16 shared hooks + `BankingShell`
@@ -22,7 +22,7 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
 Every business POC (`poc-1` through `poc-6`) exposes and verifies in automated JUnit 5 tests:
 - **gRPC (`spring-boot-starter-grpc-server` + `protobuf-maven-plugin`):** `.proto` contracts (`account_service.proto`, `payment_service.proto`, `integration_service.proto`, `settlement_service.proto`, `fraud_service.proto`, `itsm_service.proto`) on ports `:9091`–`:9096`
 - **GraphQL (`spring-boot-starter-graphql`):** `schema.graphqls` with `@QueryMapping`, `@MutationMapping`, `@SubscriptionMapping` at `/graphql` (+ GraphiQL)
-- **Spring WebFlux (`Mono`/`Flux`/`Sinks.Many`):** Non-blocking reactive SSE event streams (`text/event-stream`) across all 6 POCs + dedicated Netty reactive engine `:8088`
+- **Spring WebFlux (`Mono`/`Flux`/`Sinks.Many` + `JpaFluxRepository` + `Publisher.subscribe`):** All 6 POCs expose `/reactive/pipeline` & `/reactive/stream` (SSE) and extend `JpaFluxRepository<Entity, ID>` (`AccountFluxRepository`, `PaymentFluxRepository`, `IntegrationFluxRepository`, `SettlementFluxRepository`, `FraudFluxRepository`, `IncidentFluxRepository` + `ReactiveFraudFluxRepository`), demonstrating `Mono.just`/`defer`/`fromCallable`/`zip`/`when`/`firstWithValue`/`flatMapMany`/`switchIfEmpty`/`defaultIfEmpty`, `Flux.concat`/`merge`/`zip`/`concatMap`/`buffer`/`reduce`/`distinct`/`take`, and explicit `Publisher.subscribe(Subscriber)` backpressure
 - **`WebClient` (`spring-boot-starter-webclient`):** Non-blocking HTTP integration calls with `.timeout(...)`, `Retry.backoff`/`Retry.max`, and graceful fallbacks verified via `StepVerifier` + `ExchangeFunction`
 
 ## Architecture Flows & Technology Matrix

@@ -6,7 +6,12 @@ import com.banking.poc5.grpc.FraudGrpcServiceImpl;
 import com.banking.poc5.grpc.proto.FraudGrpcServiceGrpc;
 import com.banking.poc5.grpc.proto.GrpcFraudReply;
 import com.banking.poc5.grpc.proto.GrpcFraudRequest;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.poc5.domain.FraudDomain.FraudCaseRecord;
+import com.banking.poc5.reactive.FraudFluxRepository;
 import com.banking.poc5.reactive.ReactiveFraudBridgeService;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc5.service.FraudReviewSagaService;
 import com.banking.poc5.streams.FraudStreamsTopology;
 import io.grpc.ManagedChannel;
@@ -54,6 +59,7 @@ class Poc5FraudTest {
     @Autowired private FraudGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
     @Autowired private ReactiveFraudBridgeService reactiveBridge;
+    @Autowired private FraudFluxRepository fraudFluxRepo;
 
     @Test
     void verifiesKafkaStreamsTumblingWindowOutOfOrderAndGracePeriod() {
@@ -135,5 +141,22 @@ class Poc5FraudTest {
         StepVerifier.create(reactiveBridge.scoreWithReactiveEngineWebClient("ACC-RX-LOW", new BigDecimal("100"), stubDown))
                 .assertNext(res -> assertEquals("ALLOW", res.decision()))
                 .verifyComplete();
+
+        StepVerifier.create(fraudFluxRepo.saveAllFlux(Flux.just(
+                new FraudCaseRecord("CASE-FLUX-1", "ACC-F1", 82, "HOLD_HIGH_RISK")
+        ))).expectNextCount(1).verifyComplete();
+
+        StepVerifier.create(reactiveBridge.executeReactiveFraudPipeline("CASE-FLUX-1", null))
+                .assertNext(res -> {
+                    assertEquals("POC5-FRAUD", res.domain());
+                    assertTrue(res.monoZipSummary().contains("CASE-FLUX-1"));
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 1);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<FraudCaseRecord> fraudPub = fraudFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(fraudPub, 1).size() >= 1);
     }
 }

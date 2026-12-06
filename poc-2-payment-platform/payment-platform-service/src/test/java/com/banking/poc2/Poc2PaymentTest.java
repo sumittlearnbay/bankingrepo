@@ -5,7 +5,11 @@ import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.poc2.domain.PaymentDomain.*;
 import com.banking.poc2.grpc.PaymentGrpcServiceImpl;
 import com.banking.poc2.grpc.proto.*;
+import com.banking.platform.saga.ReactiveOperatorsSupport;
+import com.banking.poc2.reactive.PaymentFluxRepository;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService;
+import org.reactivestreams.Publisher;
+import reactor.core.publisher.Flux;
 import com.banking.poc2.service.PaymentSagaService;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -57,6 +61,7 @@ class Poc2PaymentTest {
     @Autowired private WalletRepository walletRepo;
     @Autowired private OutboxRepository outboxRepo;
     @Autowired private ReactivePaymentClientAndStreamService reactivePaymentService;
+    @Autowired private PaymentFluxRepository paymentFluxRepo;
     @Autowired private PaymentGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
 
@@ -154,5 +159,22 @@ class Poc2PaymentTest {
         gqlTester.document("query { wallets { accountId availableBalance } }")
                 .execute()
                 .path("wallets[0].accountId").hasValue();
+
+        StepVerifier.create(paymentFluxRepo.saveAllFlux(Flux.just(
+                new PaymentOrder("PAY-FLUX-1", "W-GRPC-A", "W-GRPC-B", new BigDecimal("75.00"))
+        ))).expectNextCount(1).verifyComplete();
+
+        StepVerifier.create(reactivePaymentService.executeReactivePaymentPipeline("PAY-FLUX-1", null))
+                .assertNext(res -> {
+                    assertEquals("POC2-PAYMENT", res.domain());
+                    assertTrue(res.monoZipSummary().contains("PAY-FLUX-1"));
+                    assertEquals(10, res.reducedScore());
+                    assertTrue(res.repositoryFluxCount() >= 1);
+                    assertEquals(res.concatSequence(), res.publisherSubscribedItems());
+                })
+                .verifyComplete();
+
+        Publisher<PaymentOrder> payPub = paymentFluxRepo.findAllFlux();
+        assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(payPub, 1).size() >= 1);
     }
 }
