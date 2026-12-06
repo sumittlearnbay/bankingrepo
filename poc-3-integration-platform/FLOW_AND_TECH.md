@@ -25,3 +25,5 @@ flowchart TB
 | **Security & Observability** | RS256 JWT + `@PreAuthorize`, OpenTelemetry, Prometheus, Grafana (`poc3-camel.json`) |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useImperativeHandle`, `forwardRef`, `useCallback`, `useEffect`, `useRef`, `useState`), `EventSource` SSE, Vite 6 |
 | **Deployment** | Docker, Helm (`values-poc3.yaml`), Istio, AWS EC2 (`poc3_integration` DB + `/poc3/`) |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

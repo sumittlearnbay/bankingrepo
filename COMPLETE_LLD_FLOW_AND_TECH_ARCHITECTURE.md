@@ -451,6 +451,8 @@ classDiagram
 
 ## 5. Pure React 19 Hooks + Zustand 5 UI Architecture (Zero TypeScript)
 
+> **Full UI & Hooks LLD Blueprint:** See [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md), [shared-platform/frontend/shared-kit/UI_AND_HOOKS.md](shared-platform/frontend/shared-kit/UI_AND_HOOKS.md), and per-POC guides: [POC 1 UI](poc-1-account-management/frontend/UI_AND_HOOKS.md) · [POC 2 UI](poc-2-payment-platform/frontend/UI_AND_HOOKS.md) · [POC 3 UI](poc-3-integration-platform/frontend/UI_AND_HOOKS.md) · [POC 4 UI](poc-4-settlement-platform/frontend/UI_AND_HOOKS.md) · [POC 5 UI](poc-5-fraud-engine/frontend/UI_AND_HOOKS.md) · [POC 6 UI](poc-6-itsm-automation/frontend/UI_AND_HOOKS.md).
+
 - **Shared Package (`shared-platform/frontend/shared-kit/`):**
   - [stores.js](shared-platform/frontend/shared-kit/src/stores.js): Exercises all 6 Zustand 5 middlewares — `useAuthStore` (`persist` + `devtools` + `subscribeWithSelector`), `useSagaStore` (`immer` + `devtools` + `combine`), and `useAuditEventStore` (`redux` + `devtools`).
   - [hooks.js](shared-platform/frontend/shared-kit/src/hooks.js): Provides 16 reusable hooks (`useAuth`, `useJwt`, `useOAuth2`, `useAxiosInterceptor`, `useApi`, `useWebSocket`, `useKafkaEvents`, `useAccount`, `useTransaction`, `useSagaStatus`, `useIncident`, `useFraudAlerts`, `useDebounce`, `usePagination`, `usePermissions`, `useBankingThemeStyle`) built on `useState`, `useEffect`, `useContext`, `useCallback`, `useMemo`, `useRef`, `useDebugValue`, `useInsertionEffect`.

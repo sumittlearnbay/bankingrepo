@@ -42,3 +42,5 @@ helm upgrade --install poc3-service ..\infrastructure\helm\banking-service `
 ```
 
 - **Tests:** [`Poc3IntegrationTest.java`](integration-hub-service/src/test/java/com/banking/poc3/Poc3IntegrationTest.java) validates JSON transformation, wire-tap/batch EIPs, malformed XML DLQ routing, and integration Saga compensation.
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

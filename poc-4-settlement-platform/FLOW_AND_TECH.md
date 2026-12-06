@@ -21,3 +21,5 @@ flowchart TB
 | **Backend & Persistence** | Java 21, Spring Boot 4.2.0 MVC + Data JPA, PostgreSQL / H2 (`JdbcDataSource` XA), `TransactionTemplate` |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useReducer`, `useOptimistic`, `useTransition`, `useCallback`), `BankingShell`, Vite 6 |
 | **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc4-settlement.json`), Docker, Helm (`values-poc4.yaml`), Istio, AWS EC2 (`poc4_settlement` DB + `/poc4/`) |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

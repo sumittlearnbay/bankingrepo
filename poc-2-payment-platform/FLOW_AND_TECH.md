@@ -36,3 +36,5 @@ sequenceDiagram
 | **Security & Saga** | RS256 JWT + `@PreAuthorize`, `SagaOrchestrator` with 4-stage reverse compensation |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useCallback`, `useEffect`), `EventSource` SSE, Vite 6 |
 | **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc2-payments.json`), Docker, Helm (`values-poc2.yaml`), Istio, AWS EC2 (`/poc2/` + SSE `proxy_buffering off`) |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

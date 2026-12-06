@@ -64,3 +64,5 @@ helm upgrade --install poc2-service ..\infrastructure\helm\banking-service `
 
 - **Tests:** [`Poc2PaymentTest.java`](payment-platform-service/src/test/java/com/banking/poc2/Poc2PaymentTest.java) verifies idempotency, concurrent debits without negative balances, full ledger reversal compensation on `failLedger=true`, and outbox relay recovery.
 - **Observability:** Grafana dashboard [`poc2-payments.json`](../infrastructure/grafana/dashboards/poc2-payments.json), Prometheus `/actuator/prometheus`, OpenTelemetry.
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

@@ -32,3 +32,5 @@ sequenceDiagram
 | **Security & Observability** | RS256 JWT (`jwt-security`), OpenTelemetry, Prometheus, Grafana (`poc6-itsm.json`) |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useSyncExternalStore`, `useLayoutEffect`, `useEffectEvent`, `useEffect`, `useRef`, `useState`), `BankingShell`, Vite 6 |
 | **Deployment** | Docker, Helm (`values-poc6.yaml`), Istio, AWS EC2 (`poc6_itsm` DB + `/poc6/`) |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

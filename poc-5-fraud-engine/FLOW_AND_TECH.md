@@ -29,3 +29,5 @@ flowchart LR
 | **Security & Saga** | `@EnableWebFluxSecurity` + `@EnableReactiveMethodSecurity` + RS256 JWT; `FraudReviewSagaService` with analyst rejection compensation |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useDeferredValue`, `useTransition`, `useMemo`, `useEffectEvent`, `useEffect`, custom `useDebounce`), live `EventSource` SSE |
 | **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc5-fraud.json`), Docker, Helm (`values-poc5.yaml` & `values-poc5-reactive.yaml`), Istio, AWS EC2 |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

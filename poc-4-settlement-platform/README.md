@@ -47,3 +47,5 @@ helm upgrade --install poc4-service ..\infrastructure\helm\banking-service `
 
 - **Tests:** [`Poc4SettlementTest.java`](settlement-service/src/test/java/com/banking/poc4/Poc4SettlementTest.java) tests Narayana XA rollback on partial failure, XA commit on success, Saga compensation on reconciliation mismatch, and balanced reconciliation reporting.
 - **Observability:** Grafana dashboard [`poc4-settlement.json`](../infrastructure/grafana/dashboards/poc4-settlement.json).
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

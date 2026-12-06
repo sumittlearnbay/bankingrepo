@@ -50,3 +50,5 @@ helm upgrade --install poc6-service ..\infrastructure\helm\banking-service `
 
 - **Tests:** [`Poc6ItsmTest.java`](itsm-automation-service/src/test/java/com/banking/poc6/Poc6ItsmTest.java) verifies P1/P2 classification, alert fingerprint deduplication, ServiceNow sysId generation, and manual escalation compensation + audit trail on verification failure.
 - **Observability:** Grafana dashboard [`poc6-itsm.json`](../infrastructure/grafana/dashboards/poc6-itsm.json).
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

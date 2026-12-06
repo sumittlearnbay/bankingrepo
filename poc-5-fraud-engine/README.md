@@ -64,3 +64,5 @@ helm upgrade --install poc5-reactive ..\infrastructure\helm\banking-service `
   - [`Poc5FraudTest.java`](fraud-engine-service/src/test/java/com/banking/poc5/Poc5FraudTest.java) (`TopologyTestDriver` tumbling window + grace period + Fraud Review Saga compensation)
   - [`Poc5ReactiveFraudTest.java`](fraud-reactive-stream-service/src/test/java/com/banking/poc5/reactive/Poc5ReactiveFraudTest.java) (`StepVerifier` + `WebTestClient` JWT auth)
 - **Observability:** Grafana dashboard [`poc5-fraud.json`](../infrastructure/grafana/dashboards/poc5-fraud.json).
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

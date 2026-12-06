@@ -41,3 +41,5 @@ sequenceDiagram
 | **Security & Saga** | Shared `jwt-security` (RS256 JWT + RBAC), `SagaOrchestrator` (idempotency, compensation, audit) |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useActionState`, `useId`, `useImperativeHandle`, `forwardRef`, `useLayoutEffect`, `useReducer`, `useCallback`, `useRef`, `useState`), Zustand 5 (`useSagaStore`), Vite 6 |
 | **Observability & Deploy** | OpenTelemetry, Prometheus `/actuator/prometheus`, Grafana (`poc1-accounts.json`), Docker, Helm (`values-poc1.yaml`), Istio, AWS EC2 (`nginx-ec2.conf` `/poc1/`) |
+
+- **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).

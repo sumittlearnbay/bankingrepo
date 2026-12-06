@@ -16,10 +16,10 @@
 |---|---|---|
 | 1 | Six independently runnable business applications | `poc-1` .. `poc-6` Spring Boot apps & React UIs |
 | 2 | All React built-in hooks demonstrated | `shared-kit` + `poc-1`..`poc-6` frontends |
-| 3 | Zustand stores & all 6 middleware | `shared-platform/frontend/shared-kit/src/stores.ts` |
+| 3 | Zustand stores & all 6 middleware | `shared-platform/frontend/shared-kit/src/stores.js` |
 | 4 | JWT & OAuth2/OIDC security | `shared-platform/security/` + `infrastructure/keycloak/` |
 | 5 | Java 17 and 21 feature demonstrations | `java17-compat` + `java21-concurrency` |
-| 6 | Spring Boot 4 REST & reactive APIs | `spring-core-templates`, `api-gateway`, `poc-1`..`poc-6` |
+| 6 | Spring Boot 4 REST & reactive APIs | `spring-core-templates`, `api-gateway`, `poc-2`, `poc-3`, `poc-5` (`fraud-reactive-stream-service`) |
 | 7 | Apache Camel integration patterns (28 DSLs) | `poc-3-integration-platform` (`EnterpriseEipRoutes.java`) |
 | 8 | Kafka producer, consumer & Streams | `kafka-common` + `poc-5-fraud-engine` (`FraudStreamsTopology`) |
 | 9 | Redis & Lettuce sync/async/reactive APIs | `LettuceOperationsFacade.java` |
@@ -36,4 +36,9 @@
 | 20 | Istio mTLS & traffic policies | `infrastructure/istio/banking-mesh-policies.yaml` |
 | 21 | Automated tests & API contracts | JUnit 5 suites across all modules |
 | 22 | Failure injection & recovery demos | Compensation, DLQ, concurrency race, & Istio fault rules |
-| 23 | Architecture & portfolio documentation | `README.md` & `ROADMAP_TRACKER.md` |
+| 23 | Architecture & portfolio documentation | `README.md`, `ROADMAP_TRACKER.md`, `COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md`, `COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md`, `FLOW_AND_TECH_STACK.md`, per-POC `README.md` / `FLOW_AND_TECH.md` / `UI_AND_HOOKS.md` |
+
+## Additional Completed Enhancements
+- **Spring WebFlux + `WebClient` across 3 POCs:** Added non-blocking `WebClient`, `Mono`/`Flux`, and `Sinks.Many` SSE streams in **POC 2** (`payment-platform-service`), **POC 3** (`integration-hub-service`), and **POC 5** (`fraud-reactive-stream-service` `:8088`).
+- **Pure React 19 Hooks UIs (Zero TypeScript):** Converted `shared-kit` and `poc-1`–`poc-6` UIs to pure `.js`/`.jsx` React Hooks + Zustand 5 + Vite 6 builds (`UI_AND_HOOKS.md` + `COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md`).
+- **AWS EC2 Deployment Suite:** Added Terraform, `user-data-ec2.sh`, `docker-compose.ec2.yml`, SSE-enabled `nginx-ec2.conf`, and `deploy-ec2.ps1`/`.sh` under `infrastructure/aws-ec2/`.

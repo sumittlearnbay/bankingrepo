@@ -66,3 +66,5 @@ helm upgrade --install poc1-service ..\infrastructure\helm\banking-service `
 
 - **Tests:** [`Poc1AccountTest.java`](account-platform-service/src/test/java/com/banking/poc1/Poc1AccountTest.java) verifies idempotent onboarding, reverse compensation on failure, and 20 concurrent thread updates ending at exact expected balance.
 - **Observability:** Grafana dashboard [`poc1-accounts.json`](../infrastructure/grafana/dashboards/poc1-accounts.json), Prometheus `/actuator/prometheus`, OpenTelemetry tracing.
+
+- **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)
