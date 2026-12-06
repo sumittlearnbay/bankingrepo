@@ -1,0 +1,9 @@
+serviceName: poc6-itsm-automation
+namespace: poc-6
+port: 8087
+image:
+  repository: ghcr.io/enterprise-banking/poc6-itsm-automation
+  tag: "1.0.0"
+env:
+  SPRING_PROFILES_ACTIVE: k8s
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318

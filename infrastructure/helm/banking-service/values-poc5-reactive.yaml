@@ -1,0 +1,9 @@
+serviceName: poc5-fraud-reactive-stream
+namespace: poc-5
+port: 8088
+image:
+  repository: ghcr.io/enterprise-banking/poc5-fraud-reactive-stream
+  tag: "1.0.0"
+env:
+  SPRING_PROFILES_ACTIVE: k8s
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318

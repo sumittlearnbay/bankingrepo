@@ -1,0 +1,18 @@
+# Multi-stage Dockerfile for any Spring Boot 4 / Java 21 microservice in Enterprise Banking Suite
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /workspace
+COPY pom.xml .
+COPY shared-platform shared-platform
+ARG MODULE_PATH
+COPY ${MODULE_PATH} ${MODULE_PATH}
+RUN apk add --no-cache maven && mvn -pl ${MODULE_PATH} -am package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S banking && adduser -S banking -G banking
+USER banking
+WORKDIR /app
+ARG MODULE_PATH
+COPY --from=builder /workspace/${MODULE_PATH}/target/*.jar app.jar
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+ENTRYPOINT ["java", "-XX:+UseZGC", "-XX:+ZGenerational", "-jar", "/app/app.jar"]

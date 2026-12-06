@@ -1,0 +1,339 @@
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: poc2-payment-platform-authz
+  namespace: poc-2
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            requestPrincipals: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: poc2-payment-platform-vs
+  namespace: poc-2
+spec:
+  hosts:
+    - poc2-payment-platform
+  http:
+    - match:
+        - headers:
+            x-chaos-delay:
+              exact: "true"
+      fault:
+        delay:
+          percentage:
+            value: 100.0
+          fixedDelay: 3s
+      route:
+        - destination:
+            host: poc2-payment-platform
+            subset: v1
+    - route:
+        - destination:
+            host: poc2-payment-platform
+            subset: v1
+          weight: 90
+        - destination:
+            host: poc2-payment-platform
+            subset: v2
+          weight: 10
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: poc2-payment-platform-dr
+  namespace: poc-2
+spec:
+  host: poc2-payment-platform
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: poc3-integration-platform-authz
+  namespace: poc-3
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            requestPrincipals: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: poc3-integration-platform-vs
+  namespace: poc-3
+spec:
+  hosts:
+    - poc3-integration-platform
+  http:
+    - match:
+        - headers:
+            x-chaos-delay:
+              exact: "true"
+      fault:
+        delay:
+          percentage:
+            value: 100.0
+          fixedDelay: 3s
+      route:
+        - destination:
+            host: poc3-integration-platform
+            subset: v1
+    - route:
+        - destination:
+            host: poc3-integration-platform
+            subset: v1
+          weight: 90
+        - destination:
+            host: poc3-integration-platform
+            subset: v2
+          weight: 10
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: poc3-integration-platform-dr
+  namespace: poc-3
+spec:
+  host: poc3-integration-platform
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: poc4-settlement-platform-authz
+  namespace: poc-4
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            requestPrincipals: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: poc4-settlement-platform-vs
+  namespace: poc-4
+spec:
+  hosts:
+    - poc4-settlement-platform
+  http:
+    - match:
+        - headers:
+            x-chaos-delay:
+              exact: "true"
+      fault:
+        delay:
+          percentage:
+            value: 100.0
+          fixedDelay: 3s
+      route:
+        - destination:
+            host: poc4-settlement-platform
+            subset: v1
+    - route:
+        - destination:
+            host: poc4-settlement-platform
+            subset: v1
+          weight: 90
+        - destination:
+            host: poc4-settlement-platform
+            subset: v2
+          weight: 10
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: poc4-settlement-platform-dr
+  namespace: poc-4
+spec:
+  host: poc4-settlement-platform
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: poc5-fraud-engine-authz
+  namespace: poc-5
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            requestPrincipals: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: poc5-fraud-engine-vs
+  namespace: poc-5
+spec:
+  hosts:
+    - poc5-fraud-engine
+  http:
+    - match:
+        - headers:
+            x-chaos-delay:
+              exact: "true"
+      fault:
+        delay:
+          percentage:
+            value: 100.0
+          fixedDelay: 3s
+      route:
+        - destination:
+            host: poc5-fraud-engine
+            subset: v1
+    - route:
+        - destination:
+            host: poc5-fraud-engine
+            subset: v1
+          weight: 90
+        - destination:
+            host: poc5-fraud-engine
+            subset: v2
+          weight: 10
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: poc5-fraud-engine-dr
+  namespace: poc-5
+spec:
+  host: poc5-fraud-engine
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: poc6-itsm-automation-authz
+  namespace: poc-6
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            requestPrincipals: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: poc6-itsm-automation-vs
+  namespace: poc-6
+spec:
+  hosts:
+    - poc6-itsm-automation
+  http:
+    - match:
+        - headers:
+            x-chaos-delay:
+              exact: "true"
+      fault:
+        delay:
+          percentage:
+            value: 100.0
+          fixedDelay: 3s
+      route:
+        - destination:
+            host: poc6-itsm-automation
+            subset: v1
+    - route:
+        - destination:
+            host: poc6-itsm-automation
+            subset: v1
+          weight: 90
+        - destination:
+            host: poc6-itsm-automation
+            subset: v2
+          weight: 10
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: poc6-itsm-automation-dr
+  namespace: poc-6
+spec:
+  host: poc6-itsm-automation
+  trafficPolicy:
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2

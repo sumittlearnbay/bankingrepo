@@ -1,0 +1,81 @@
+services:
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: shared-platform/api-gateway
+    ports: ["8080:8080"]
+    environment:
+      REDIS_HOST: redis
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/enterprise-banking/protocol/openid-connect/certs
+      POC1_URI: http://poc1-account:8081
+      POC2_URI: http://poc2-payment:8082
+      POC3_URI: http://poc3-integration:8083
+      POC4_URI: http://poc4-settlement:8084
+      POC5_URI: http://poc5-fraud:8086
+      POC5_REACTIVE_URI: http://poc5-fraud-reactive:8088
+      POC6_URI: http://poc6-itsm:8087
+
+  poc1-account:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-1-account-management/account-platform-service
+    ports: ["8081:8081"]
+    environment:
+      DB_HOST: postgres
+      KAFKA_SERVERS: kafka:9092
+
+  poc2-payment:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-2-payment-platform/payment-platform-service
+    ports: ["8082:8082"]
+    environment:
+      DB_HOST: postgres
+      KAFKA_SERVERS: kafka:9092
+
+  poc3-integration:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-3-integration-platform/integration-hub-service
+    ports: ["8083:8083"]
+
+  poc4-settlement:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-4-settlement-platform/settlement-service
+    ports: ["8084:8084"]
+
+  poc5-fraud:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-5-fraud-engine/fraud-engine-service
+    ports: ["8086:8086"]
+
+  poc6-itsm:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-6-itsm-automation/itsm-automation-service
+    ports: ["8087:8087"]
+
+  poc5-fraud-reactive:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.service
+      args:
+        MODULE_PATH: poc-5-fraud-engine/fraud-reactive-stream-service
+    ports: ["8088:8088"]
+

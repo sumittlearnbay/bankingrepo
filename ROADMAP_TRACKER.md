@@ -1,0 +1,39 @@
+# Enterprise Banking Suite — Implementation & Acceptance Tracker
+
+## Roadmap Phases Completed
+- **Phase 0:** Monorepo scaffold, BOM version lock (Java 21/17, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Camel 4.24.0, Narayana 7.3.4, React 19.3.1, Zustand 5.1.0)
+- **Phase 1:** `java-spring-lab/` (`java17-compat`, `java21-concurrency`, `spring-core-templates`, `tx-proxy-vs-aspectj`)
+- **Phase 2:** `infrastructure/compose/docker-compose.yml` (Postgres 17, Redis 7, Kafka KRaft + UI, Keycloak 26, OTel Collector, Tempo, Prometheus, Grafana)
+- **Phase 3:** `shared-platform/security/` (`jwt-security`, `oauth2-client`) + `shared-platform/api-gateway/`
+- **Phase 4:** `shared-platform/saga-framework/saga-orchestrator/` + `shared-platform/messaging/` (`kafka-common` + Lettuce sync/async/reactive, `camel-common`)
+- **Phase 5:** `shared-platform/observability/banking-observability/` + 6 provisioned Grafana dashboards
+- **Phase 6:** `shared-platform/frontend/shared-kit/` (all 15 shared hooks + 6 Zustand middlewares + `BankingShell`)
+- **Phase 7 & 9:** All 6 business POCs (`poc-1` through `poc-6`) backend + React 19 frontend + JUnit 5 tests
+- **Phase 8:** Multi-stage `Dockerfile.service`, Kubernetes namespaces & PVC, reusable Helm chart (`helm/banking-service`), Istio mTLS/Gateway/VirtualService/DestinationRule/RequestAuthentication/AuthorizationPolicy/Fault-Injection
+
+## 23/23 Master Acceptance Checklist Coverage
+| # | Criterion | Primary Module / Evidence |
+|---|---|---|
+| 1 | Six independently runnable business applications | `poc-1` .. `poc-6` Spring Boot apps & React UIs |
+| 2 | All React built-in hooks demonstrated | `shared-kit` + `poc-1`..`poc-6` frontends |
+| 3 | Zustand stores & all 6 middleware | `shared-platform/frontend/shared-kit/src/stores.ts` |
+| 4 | JWT & OAuth2/OIDC security | `shared-platform/security/` + `infrastructure/keycloak/` |
+| 5 | Java 17 and 21 feature demonstrations | `java17-compat` + `java21-concurrency` |
+| 6 | Spring Boot 4 REST & reactive APIs | `spring-core-templates`, `api-gateway`, `poc-1`..`poc-6` |
+| 7 | Apache Camel integration patterns (28 DSLs) | `poc-3-integration-platform` (`EnterpriseEipRoutes.java`) |
+| 8 | Kafka producer, consumer & Streams | `kafka-common` + `poc-5-fraud-engine` (`FraudStreamsTopology`) |
+| 9 | Redis & Lettuce sync/async/reactive APIs | `LettuceOperationsFacade.java` |
+| 10 | XA and Saga comparison | `poc-4-settlement-platform` (`TwoPhaseCommitCoordinator`) |
+| 11 | Six durable business Saga workflows | `poc-1`..`poc-6` Saga services |
+| 12 | Compensation & restart recovery | `SagaOrchestrator` + `Poc1/2/3/4/5/6` tests |
+| 13 | Prometheus metrics for all services | `banking-observability` + `prometheus.yml` |
+| 14 | Grafana dashboards for all six POCs | `infrastructure/grafana/dashboards/poc1..poc6.json` |
+| 15 | Tempo distributed traces | `infrastructure/tempo/tempo.yaml` + OTel Collector |
+| 16 | OpenTelemetry instrumentation | `spring-boot-starter-opentelemetry` |
+| 17 | Docker images for all services | `infrastructure/docker/Dockerfile.service` |
+| 18 | Kubernetes deployments | `infrastructure/kubernetes/` & Helm templates |
+| 19 | Helm charts | `infrastructure/helm/banking-service/` |
+| 20 | Istio mTLS & traffic policies | `infrastructure/istio/banking-mesh-policies.yaml` |
+| 21 | Automated tests & API contracts | JUnit 5 suites across all modules |
+| 22 | Failure injection & recovery demos | Compensation, DLQ, concurrency race, & Istio fault rules |
+| 23 | Architecture & portfolio documentation | `README.md` & `ROADMAP_TRACKER.md` |

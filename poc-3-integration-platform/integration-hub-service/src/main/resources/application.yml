@@ -1,0 +1,13 @@
+server:
+  port: 8083
+spring:
+  application:
+    name: poc3-integration-platform
+  datasource:
+    url: jdbc:h2:mem:poc3db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

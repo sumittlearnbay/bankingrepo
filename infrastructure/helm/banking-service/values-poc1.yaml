@@ -1,0 +1,9 @@
+serviceName: poc1-account-platform
+namespace: poc-1
+port: 8081
+image:
+  repository: ghcr.io/enterprise-banking/poc1-account-platform
+  tag: "1.0.0"
+env:
+  SPRING_PROFILES_ACTIVE: k8s
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318

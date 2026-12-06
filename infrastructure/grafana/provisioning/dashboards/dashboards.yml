@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: Enterprise Banking Suite
+    orgId: 1
+    folder: Enterprise Banking
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

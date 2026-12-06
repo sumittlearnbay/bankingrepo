@@ -1,0 +1,33 @@
+# Enterprise Banking Suite — 6 POCs + Shared Platform + Java/Spring Lab
+
+A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / Zustand 5 / Kubernetes / Istio monorepo containing:
+- **`java-spring-lab/`**: Runnable, JUnit 5 tested demonstrations of Java 17 & 21, Virtual Threads vs Platform Thread Pools, `ReentrantLock` vs `Semaphore` vs `CountDownLatch`, Spring Core internals, all 8 Spring Templates/Clients, and **Spring Proxy vs AspectJ CTW `@Transactional`**.
+- **`shared-platform/`**:
+  - `security/` (`jwt-security`, `oauth2-client`) — RS256 JWT validation (iss/aud/exp/JTI revocation), Keycloak RBAC, OAuth2 M2M client credentials relay
+  - `api-gateway/` — Spring Cloud Gateway Server WebFlux (`2026.0.0`) routing POCs 1–6
+  - `saga-framework/saga-orchestrator/` — Reusable persistent Saga orchestrator with retries, timeouts, idempotency, reverse compensation, restart `RecoveryManager`, audit history, and DLQ
+  - `messaging/` (`kafka-common`, `camel-common`) — Kafka envelopes + Lettuce Sync/Async/Reactive + Distributed Lock + Streams facade + Camel DLQ base
+  - `observability/banking-observability/` — OpenTelemetry + Micrometer + Prometheus metrics
+  - `frontend/shared-kit/` — React 19 + Zustand 5 (`persist`, `devtools`, `immer`, `redux`, `combine`, `subscribeWithSelector`) + 15 shared hooks + `BankingShell`
+- **6 Independent Business POCs**:
+  1. `poc-1-account-management/` — Digital Banking & Account Onboarding (`:8081`, `:3001`)
+  2. `poc-2-payment-platform/` — Real-Time Payment, Ledger & Outbox (`:8082`, `:3002`)
+  3. `poc-3-integration-platform/` — Core Banking Middleware with 28 Camel EIPs & Spring Integration (`:8083`, `:3003`)
+  4. `poc-4-settlement-platform/` — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084`, `:3004`)
+  5. `poc-5-fraud-engine/` — Real-Time Fraud Engine with Kafka Streams (`KStream`, `KTable`, Tumbling Window + Grace Period) (`:8086`, `:3005`)
+  6. `poc-6-itsm-automation/` — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087`, `:3006`)
+- **`infrastructure/`**: Docker multi-stage build, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
+
+## Quick Start
+
+```powershell
+# 1. Run full backend test suite (JDK 21)
+.\build.ps1 test
+
+# 2. Typecheck all 7 React 19 + Zustand 5 frontend workspaces
+npm install
+npm --prefix shared-platform/frontend/shared-kit run typecheck
+
+# 3. Start local shared infrastructure (Postgres, Kafka, Redis, Keycloak, OTel, Tempo, Prometheus, Grafana)
+docker compose -f infrastructure/compose/docker-compose.yml up -d
+```

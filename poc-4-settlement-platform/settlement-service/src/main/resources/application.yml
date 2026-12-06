@@ -1,0 +1,13 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: poc4-settlement-platform
+  datasource:
+    url: jdbc:h2:mem:poc4main;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

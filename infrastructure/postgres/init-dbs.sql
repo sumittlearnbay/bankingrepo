@@ -1,0 +1,9 @@
+CREATE DATABASE keycloak;
+CREATE DATABASE saga_core;
+CREATE DATABASE poc1_account;
+CREATE DATABASE poc2_payment;
+CREATE DATABASE poc3_integration;
+CREATE DATABASE poc4_settlement;
+CREATE DATABASE poc4_ledger;
+CREATE DATABASE poc5_fraud;
+CREATE DATABASE poc6_itsm;

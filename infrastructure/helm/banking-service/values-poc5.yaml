@@ -1,0 +1,9 @@
+serviceName: poc5-fraud-engine
+namespace: poc-5
+port: 8086
+image:
+  repository: ghcr.io/enterprise-banking/poc5-fraud-engine
+  tag: "1.0.0"
+env:
+  SPRING_PROFILES_ACTIVE: k8s
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318

@@ -1,0 +1,48 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: banking-api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://localhost:8180/realms/enterprise-banking/protocol/openid-connect/certs}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: poc1-account
+              uri: ${POC1_URI:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/accounts/**,/api/v1/customers/**,/api/v1/onboarding/**
+            - id: poc2-payment
+              uri: ${POC2_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/payments/**,/api/v1/transactions/**,/api/v1/ledger/**
+            - id: poc3-integration
+              uri: ${POC3_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/integration/**,/api/v1/partners/**
+            - id: poc4-settlement
+              uri: ${POC4_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/settlements/**,/api/v1/reconciliation/**
+            - id: poc5-fraud-reactive
+              uri: ${POC5_REACTIVE_URI:http://localhost:8088}
+              predicates:
+                - Path=/api/v1/fraud/reactive/**
+            - id: poc5-fraud
+              uri: ${POC5_URI:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/fraud/**,/api/v1/risk/**
+            - id: poc6-itsm
+              uri: ${POC6_URI:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/incidents/**,/api/v1/aiops/**

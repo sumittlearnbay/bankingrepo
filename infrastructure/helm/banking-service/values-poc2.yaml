@@ -1,0 +1,9 @@
+serviceName: poc2-payment-platform
+namespace: poc-2
+port: 8082
+image:
+  repository: ghcr.io/enterprise-banking/poc2-payment-platform
+  tag: "1.0.0"
+env:
+  SPRING_PROFILES_ACTIVE: k8s
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318

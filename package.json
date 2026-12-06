@@ -1,0 +1,27 @@
+{
+  "name": "enterprise-banking-suite",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Enterprise Banking Suite - 6 POCs + Shared React 19 & Zustand 5 Frontend Platform",
+  "workspaces": [
+    "shared-platform/frontend/*",
+    "poc-*-*/frontend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0",
+    "immer": "10.1.1",
+    "axios": "1.8.4"
+  }
+}

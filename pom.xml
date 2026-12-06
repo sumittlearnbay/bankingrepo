@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.banking</groupId>
+    <artifactId>enterprise-banking-suite</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Enterprise Banking Suite</name>
+    <description>Six Enterprise Banking POCs, Shared Platform, Reusable Saga Framework, and Java/Spring Advanced Lab</description>
+
+    <modules>
+        <module>java-spring-lab</module>
+        <module>shared-platform/security</module>
+        <module>shared-platform/saga-framework/saga-orchestrator</module>
+        <module>shared-platform/messaging/kafka-common</module>
+        <module>shared-platform/messaging/camel-common</module>
+        <module>shared-platform/observability/banking-observability</module>
+        <module>shared-platform/api-gateway</module>
+        <module>poc-1-account-management/account-platform-service</module>
+        <module>poc-2-payment-platform/payment-platform-service</module>
+        <module>poc-3-integration-platform/integration-hub-service</module>
+        <module>poc-4-settlement-platform/settlement-service</module>
+        <module>poc-5-fraud-engine/fraud-engine-service</module>
+        <module>poc-5-fraud-engine/fraud-reactive-stream-service</module>
+        <module>poc-6-itsm-automation/itsm-automation-service</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <camel.version>4.24.0</camel.version>
+        <narayana.version>4.1.2</narayana.version>
+        <aspectj-maven-plugin.version>1.14.1</aspectj-maven-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.camel.springboot</groupId>
+                <artifactId>camel-spring-boot-bom</artifactId>
+                <version>${camel.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>dev.snowdrop</groupId>
+                <artifactId>narayana-spring-boot-starter</artifactId>
+                <version>${narayana.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>
