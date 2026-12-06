@@ -19,7 +19,7 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
 - **`infrastructure/`**: Docker multi-stage build, **AWS EC2 deployment (`infrastructure/aws-ec2/` with Terraform, User-Data, Nginx SSE proxy & `deploy-ec2` scripts)**, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
 
 ## Architecture Flows & Technology Matrix
-See **[COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md](COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md)** (single master doc with LLD diagrams, flows, tech rationale & JDK/`CompletableFuture` methods), [FLOW_AND_TECH_STACK.md](FLOW_AND_TECH_STACK.md), and each POC's `FLOW_AND_TECH.md` for end-to-end diagrams and exact technologies used.
+See **[COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md](COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md)** (single master doc with LLD diagrams, flows, tech rationale & JDK/`CompletableFuture` methods), [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md) (complete React 19 Hooks + Zustand 5 UI LLD across all 6 projects), [FLOW_AND_TECH_STACK.md](FLOW_AND_TECH_STACK.md), and each POC's `FLOW_AND_TECH.md` for end-to-end diagrams and exact technologies used.
 
 ## Quick Start
 
