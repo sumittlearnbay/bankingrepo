@@ -14,8 +14,8 @@ $frontends = @(
   "$root\poc-6-itsm-automation\frontend"
 )
 foreach ($fe in $frontends) {
-  Write-Host "Typechecking $fe ..." -ForegroundColor Cyan
-  & npm --prefix $fe run typecheck
+  Write-Host "Checking / building React Hooks UI $fe ..." -ForegroundColor Cyan
+  & npm --prefix $fe run check
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
-Write-Host "ALL BACKEND & FRONTEND CHECKS PASSED!" -ForegroundColor Green
+Write-Host "ALL BACKEND & REACT HOOKS FRONTEND CHECKS PASSED!" -ForegroundColor Green

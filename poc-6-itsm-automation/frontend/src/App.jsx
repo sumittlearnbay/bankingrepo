@@ -3,13 +3,13 @@ import { BankingShell } from '@banking/shared-kit';
 
 const incidentExternalStore = {
   incidents: [{ id: 'INC-101', severity: 'P1_CRITICAL', status: 'CLOSED' }],
-  listeners: new Set<() => void>(),
-  subscribe(cb: () => void) {
+  listeners: new Set(),
+  subscribe(cb) {
     incidentExternalStore.listeners.add(cb);
     return () => incidentExternalStore.listeners.delete(cb);
   },
   getSnapshot() { return incidentExternalStore.incidents; },
-  trigger(severity: string) {
+  trigger(severity) {
     incidentExternalStore.incidents = [
       { id: `INC-${Date.now()}`, severity, status: 'RECOVERING' },
       ...incidentExternalStore.incidents,
@@ -20,10 +20,10 @@ const incidentExternalStore = {
 
 export function App() {
   const incidents = useSyncExternalStore(incidentExternalStore.subscribe, incidentExternalStore.getSnapshot);
-  const boxRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef(null);
   const [height, setHeight] = useState(0);
 
-  const onIncidentCountChange = useEffectEvent((count: number) => {
+  const onIncidentCountChange = useEffectEvent((count) => {
     console.debug('Active ITSM incidents:', count);
   });
 
@@ -39,7 +39,7 @@ export function App() {
     <BankingShell pocNumber={6} pocTitle="ITSM Automation & AIOps Platform">
       <div ref={boxRef}>
         <p>Incident Timeline Height (useLayoutEffect): {Math.round(height)}px</p>
-        <button onClick={() => incidentExternalStore.trigger('P1_CRITICAL')}>Simulate HTTP 500 Alert</button>
+        <button type="button" onClick={() => incidentExternalStore.trigger('P1_CRITICAL')}>Simulate HTTP 500 Alert</button>
         <ul>{incidents.map((i) => <li key={i.id}>{i.id} [{i.severity}] — {i.status}</li>)}</ul>
       </div>
     </BankingShell>

@@ -28,7 +28,7 @@ flowchart TB
   - Steps: `RESERVE_FUNDS` (comp: `COMPENSATED`), `EXECUTE_SETTLEMENT` (`@Transactional` + `SettlementOutbox`), `POST_LEDGER` (comp: delete ledger entry), `RECONCILE` (supports `failReconcile`), `CONFIRM`.
   - `runFinancialReconciliation()` computes settled vs ledger totals (`ReconciliationReport(totalSettled, totalLedger, balanced)`).
   - `architectureComparison()` exposes trade-offs between `XA_2PC`, `SAGA`, and `OUTBOX`.
-- **Frontend ([`App.tsx`](frontend/src/App.tsx)):** React 19 `useReducer` mode switcher (`XA_2PC` | `SAGA` | `OUTBOX`) + `useOptimistic` batch settlement list.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useReducer` mode switcher (`XA_2PC` | `SAGA` | `OUTBOX`) + `useOptimistic` batch settlement list.
 
 ## 3. Build, Test & Deployment
 
@@ -36,8 +36,8 @@ flowchart TB
 # Run POC 4 XA/2PC & Settlement Saga tests (JDK 21)
 ..\build.ps1 test -pl poc-4-settlement-platform/settlement-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm deployment
 helm upgrade --install poc4-service ..\infrastructure\helm\banking-service `

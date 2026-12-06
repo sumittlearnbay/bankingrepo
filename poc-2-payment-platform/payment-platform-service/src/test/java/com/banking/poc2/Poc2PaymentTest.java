@@ -3,7 +3,14 @@ package com.banking.poc2;
 import com.banking.platform.saga.SagaModels.SagaInstance;
 import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.poc2.domain.PaymentDomain.*;
+import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService;
 import com.banking.poc2.service.PaymentSagaService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,6 +46,7 @@ class Poc2PaymentTest {
     @Autowired private PaymentSagaService paymentService;
     @Autowired private WalletRepository walletRepo;
     @Autowired private OutboxRepository outboxRepo;
+    @Autowired private ReactivePaymentClientAndStreamService reactivePaymentService;
 
     @Test
     void verifiesIdempotencyConcurrentDebitsLedgerCompensationAndOutboxRecovery() throws InterruptedException {
@@ -86,5 +94,26 @@ class Poc2PaymentTest {
         int relayed = paymentService.relayPendingOutbox();
         assertTrue(relayed >= 5);
         assertTrue(outboxRepo.findByStatus(OutboxStatus.PENDING).isEmpty());
+    }
+
+    @Test
+    void verifiesReactiveWebClientPreCheckAndFluxStream() {
+        ExchangeFunction stubOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"sender\":\"W-SENDER\",\"amount\":250,\"status\":\"APPROVED\",\"riskScore\":12,\"source\":\"WEBCLIENT_OK\"}")
+                .build());
+
+        StepVerifier.create(reactivePaymentService.evaluatePreCheckWithWebClient("W-SENDER", new BigDecimal("250"), stubOk))
+                .assertNext(q -> {
+                    assertEquals("APPROVED", q.status());
+                    assertEquals("WEBCLIENT_OK", q.source());
+                }).verifyComplete();
+
+        ExchangeFunction stubFail = req -> Mono.error(new RuntimeException("Downstream FX offline"));
+        StepVerifier.create(reactivePaymentService.evaluatePreCheckWithWebClient("W-SENDER", new BigDecimal("15000"), stubFail))
+                .assertNext(q -> {
+                    assertEquals("REVIEW_FALLBACK", q.status());
+                    assertEquals("WEBCLIENT_FALLBACK", q.source());
+                }).verifyComplete();
     }
 }

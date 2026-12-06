@@ -2,13 +2,7 @@ import React, { useId } from 'react';
 import { useAuth, useBankingThemeStyle, useOAuth2 } from './hooks';
 import { useSagaStore } from './stores';
 
-export interface BankingShellProps {
-  pocTitle: string;
-  pocNumber: number;
-  children: React.ReactNode;
-}
-
-export const BankingShell: React.FC<BankingShellProps> = ({ pocTitle, pocNumber, children }) => {
+export function BankingShell({ pocTitle, pocNumber, children }) {
   const headingId = useId();
   const { username, roles, isAuthenticated } = useAuth();
   const { demoLogin, logout } = useOAuth2();
@@ -53,4 +47,4 @@ export const BankingShell: React.FC<BankingShellProps> = ({ pocTitle, pocNumber,
       </section>
     </div>
   );
-};
+}

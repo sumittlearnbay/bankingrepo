@@ -35,13 +35,17 @@ flowchart LR
 - **Idempotency & Concurrency:** Idempotent `startOrGet` keyed by `idempotencyKey`; per-account `ReentrantLock` prevents double-spend races under parallel debit threads.
 - **Transactional Outbox:** `PaymentOutboxEvent` persisted atomically alongside `LedgerEntry` inside `@Transactional`; `relayPendingOutbox()` publishes pending events (`PENDING` -> `PUBLISHED`).
 - **Database & Virtual Threads:** PostgreSQL (`poc2_payment`) + `spring.threads.virtual.enabled=true` in [`application.yml`](payment-platform-service/src/main/resources/application.yml).
-- **Frontend ([`App.tsx`](frontend/src/App.tsx)):** React 19 `useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useEffect`, `useState`, plus `useAxiosInterceptor` from `@banking/shared-kit`.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useEffect`, `useState`, plus `useAxiosInterceptor` from `@banking/shared-kit`.
 
-## 3. REST API Endpoints ([`PaymentController.java`](payment-platform-service/src/main/java/com/banking/poc2/api/PaymentController.java))
+- **Spring WebFlux & `WebClient` ([`ReactivePaymentClientAndStreamService.java`](payment-platform-service/src/main/java/com/banking/poc2/reactive/ReactivePaymentClientAndStreamService.java)):** Non-blocking `WebClient` pre-check against POC 5 Fraud Reactive (`:8088`) with `250ms` timeout, `Retry.backoff`, and reactive fallback, plus a `Sinks.Many` live payment SSE stream.
+
+## 3. REST & Reactive API Endpoints ([`PaymentController.java`](payment-platform-service/src/main/java/com/banking/poc2/api/PaymentController.java))
 
 | Method | Path | Roles | Description |
 |---|---|---|---|
 | `POST` | `/api/v1/payments` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Executes `POC2_REALTIME_PAYMENT` Saga (supports `failLedger` failure simulation) |
+| `GET` | `/api/v1/payments/reactive/quote` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Non-blocking `WebClient` `Mono<PreCheckQuote>` pre-check |
+| `GET` | `/api/v1/payments/reactive/stream` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Live reactive SSE `Flux<PaymentStreamEvent>` (`text/event-stream`) |
 
 ## 4. Build, Test & Deployment
 
@@ -49,8 +53,8 @@ flowchart LR
 # Run POC 2 unit & integration tests (JDK 21)
 ..\build.ps1 test -pl poc-2-payment-platform/payment-platform-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm deployment
 helm upgrade --install poc2-service ..\infrastructure\helm\banking-service `

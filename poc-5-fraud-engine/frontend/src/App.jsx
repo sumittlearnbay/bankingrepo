@@ -13,9 +13,9 @@ export function App() {
   const debouncedQuery = useDebounce(query, 150);
   const [minScore, setMinScore] = useState(70);
   const [isPending, startTransition] = useTransition();
-  const [liveSseEvents, setLiveSseEvents] = useState<string[]>([]);
+  const [liveSseEvents, setLiveSseEvents] = useState([]);
 
-  const onThresholdChange = useEffectEvent((score: number) => {
+  const onThresholdChange = useEffectEvent((score) => {
     console.debug('Fraud risk threshold updated:', score, 'debounced:', debouncedQuery);
   });
 
@@ -39,7 +39,7 @@ export function App() {
     <BankingShell pocNumber={5} pocTitle="Real-Time Fraud Detection & Risk Engine">
       <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search account (useDeferredValue)..." />
-        <button onClick={() => startTransition(() => setMinScore((s) => (s === 70 ? 85 : 70)))}>
+        <button type="button" onClick={() => startTransition(() => setMinScore((s) => (s === 70 ? 85 : 70)))}>
           Toggle High Risk Filter ({minScore}+) {isPending ? '...' : ''}
         </button>
       </div>

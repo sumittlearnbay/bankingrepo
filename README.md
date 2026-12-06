@@ -16,7 +16,7 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
   4. [poc-4-settlement-platform/](poc-4-settlement-platform/README.md) — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084`, `:3004`)
   5. [poc-5-fraud-engine/](poc-5-fraud-engine/README.md) — Real-Time Fraud Engine with Kafka Streams (`:8086`) + **WebFlux Reactive SSE (`:8088`)** + UI (`:3005`)
   6. [poc-6-itsm-automation/](poc-6-itsm-automation/README.md) — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087`, `:3006`)
-- **`infrastructure/`**: Docker multi-stage build, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
+- **`infrastructure/`**: Docker multi-stage build, **AWS EC2 deployment (`infrastructure/aws-ec2/` with Terraform, User-Data, Nginx SSE proxy & `deploy-ec2` scripts)**, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
 
 ## Quick Start
 
@@ -24,10 +24,18 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
 # 1. Run full backend test suite (JDK 21)
 .\build.ps1 test
 
-# 2. Typecheck all 7 React 19 + Zustand 5 frontend workspaces
+# 2. Build & verify all 7 React 19 Hooks + Zustand 5 frontend workspaces (pure JS/JSX, no TypeScript)
 npm install
-npm --prefix shared-platform/frontend/shared-kit run typecheck
+npm run build
 
 # 3. Start local shared infrastructure (Postgres, Kafka, Redis, Keycloak, OTel, Tempo, Prometheus, Grafana)
 docker compose -f infrastructure/compose/docker-compose.yml up -d
 ```
+
+## WebFlux + WebClient Coverage (3 POCs + Gateway)
+- **POC 2 (`payment-platform-service`):** Non-blocking `WebClient` pre-check (`Mono`) + live payment `Flux` SSE stream
+- **POC 3 (`integration-hub-service`):** Non-blocking `WebClient` partner dispatch (`Mono`) with DLQ fallback + `Flux` SSE stream
+- **POC 5 (`fraud-reactive-stream-service`):** Dedicated WebFlux Netty server (`:8088`), `Mono.zip` + `WebClient` watchlist enrichment + `ReactiveStringRedisTemplate` + SSE alerts
+
+## AWS EC2 Deployment
+See [infrastructure/aws-ec2/README.md](infrastructure/aws-ec2/README.md) for Terraform provisioning (`t3.xlarge`), cloud-init bootstrap (`user-data-ec2.sh`), Nginx edge routing (`nginx-ec2.conf`), and remote `deploy-ec2.ps1` / `deploy-ec2.sh`.

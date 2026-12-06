@@ -1,12 +1,19 @@
-import React, { useActionState, useEffect, useEffectEvent, useOptimistic, useState, useSyncExternalStore, useTransition } from 'react';
+import React, {
+  useActionState,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useOptimistic,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import { BankingShell, useAxiosInterceptor } from '@banking/shared-kit';
 
-interface PaymentItem { id: string; amount: number; status: string; }
-
 const externalFeed = {
-  listeners: new Set<() => void>(),
+  listeners: new Set(),
   tick: 0,
-  subscribe(cb: () => void) {
+  subscribe(cb) {
     externalFeed.listeners.add(cb);
     return () => externalFeed.listeners.delete(cb);
   },
@@ -19,15 +26,16 @@ const externalFeed = {
 
 export function App() {
   const api = useAxiosInterceptor();
-  const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [payments, setPayments] = useState([]);
+  const [reactiveQuote, setReactiveQuote] = useState(null);
   const [optimisticPayments, addOptimisticPayment] = useOptimistic(
     payments,
-    (state, newTx: PaymentItem) => [newTx, ...state]
+    (state, newTx) => [newTx, ...state]
   );
   const [isPendingTransition, startTransition] = useTransition();
   const feedTick = useSyncExternalStore(externalFeed.subscribe, externalFeed.getSnapshot);
 
-  const onFeedHeartbeat = useEffectEvent((tick: number) => {
+  const onFeedHeartbeat = useEffectEvent((tick) => {
     console.debug('Payment stream heartbeat:', tick);
   });
 
@@ -35,7 +43,23 @@ export function App() {
     onFeedHeartbeat(feedTick);
   }, [feedTick]);
 
-  const [, submitPayment, isSubmitting] = useActionState(async (_prev: null, fd: FormData) => {
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const sse = new EventSource('/api/v1/payments/reactive/stream');
+    sse.onmessage = () => externalFeed.bump();
+    return () => sse.close();
+  }, []);
+
+  const fetchReactiveQuote = useCallback(async () => {
+    try {
+      const res = await api.get('/api/v1/payments/reactive/quote?sender=W-SENDER&amount=250');
+      setReactiveQuote(`${res.data.status} via ${res.data.source}`);
+    } catch {
+      setReactiveQuote('ALLOW_FALLBACK (offline demo)');
+    }
+  }, [api]);
+
+  const [, submitPayment, isSubmitting] = useActionState(async (_prev, fd) => {
     const amount = Number(fd.get('amount') || 100);
     const id = `PAY-${Date.now()}`;
     addOptimisticPayment({ id, amount, status: 'OPTIMISTIC_PENDING' });
@@ -59,7 +83,11 @@ export function App() {
 
   return (
     <BankingShell pocNumber={2} pocTitle="Real-Time Payment & Transaction Platform">
-      <p>Live Stream Heartbeat (useSyncExternalStore): {feedTick} {isPendingTransition ? '(Updating...)' : ''}</p>
+      <p>Live Stream Heartbeat (useSyncExternalStore + WebFlux SSE): {feedTick} {isPendingTransition ? '(Updating...)' : ''}</p>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <button type="button" onClick={fetchReactiveQuote}>Check WebClient Pre-Check Quote</button>
+        {reactiveQuote && <span>Quote: <strong>{reactiveQuote}</strong></span>}
+      </div>
       <form action={submitPayment} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <input name="amount" type="number" defaultValue={250} min={1} />
         <button type="submit" disabled={isSubmitting}>Send Instant Payment</button>

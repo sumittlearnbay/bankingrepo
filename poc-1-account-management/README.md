@@ -39,7 +39,7 @@ sequenceDiagram
 - **Java 21 Virtual Threads:** `spring.threads.virtual.enabled=true` in [`application.yml`](account-platform-service/src/main/resources/application.yml).
 - **Apache Camel KYC Route:** [`KycCamelRoutes.java`](account-platform-service/src/main/java/com/banking/poc1/camel/KycCamelRoutes.java) extends `BaseEnterpriseRouteBuilder` with DLQ configuration (`log:poc1-kyc-dlq?level=ERROR`).
 - **JWT Security & RBAC:** Shared `jwt-security` resource server with `@PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")` and `ADMIN`/`OPERATOR`-restricted balance credits.
-- **Frontend ([`App.tsx`](frontend/src/App.tsx)):** React 19 `useActionState`, `useId`, `useImperativeHandle` + `forwardRef`, `useLayoutEffect`, `useReducer`, `useRef`, `useState`, plus `BankingShell` & Zustand `useSagaStore`.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useActionState`, `useId`, `useImperativeHandle` + `forwardRef`, `useLayoutEffect`, `useReducer`, `useRef`, `useState`, plus `BankingShell` & Zustand `useSagaStore`.
 
 ## 3. REST API Endpoints ([`AccountController.java`](account-platform-service/src/main/java/com/banking/poc1/api/AccountController.java))
 
@@ -55,8 +55,8 @@ sequenceDiagram
 # Run POC 1 unit & integration tests (JDK 21)
 ..\build.ps1 test -pl poc-1-account-management/account-platform-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm template / deployment
 helm upgrade --install poc1-service ..\infrastructure\helm\banking-service `

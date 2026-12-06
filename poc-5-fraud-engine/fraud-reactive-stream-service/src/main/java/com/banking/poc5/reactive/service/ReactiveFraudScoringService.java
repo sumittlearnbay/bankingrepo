@@ -2,6 +2,8 @@ package com.banking.poc5.reactive.service;
 
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -20,16 +22,22 @@ public class ReactiveFraudScoringService {
 
     private final Sinks.Many<FraudAlertEvent> alertSink = Sinks.many().multicast().onBackpressureBuffer(256, false);
     private final ReactiveStringRedisTemplate reactiveRedis;
+    private final WebClient webClient;
 
-    public ReactiveFraudScoringService(ReactiveStringRedisTemplate reactiveRedis) {
+    public ReactiveFraudScoringService(ReactiveStringRedisTemplate reactiveRedis, WebClient webClient) {
         this.reactiveRedis = reactiveRedis;
+        this.webClient = webClient;
+    }
+
+    public Mono<FraudAlertEvent> evaluateTransaction(FraudEvaluationRequest request) {
+        return evaluateTransaction(request, null);
     }
 
     /**
-     * Non-blocking reactive evaluation combining parallel Mono.zip rule pipelines
-     * and optional reactive Redis risk-counter lookup with graceful fallback.
+     * Non-blocking reactive evaluation combining parallel Mono.zip rule pipelines,
+     * reactive Redis risk-counter lookup, and non-blocking WebClient sanction enrichment.
      */
-    public Mono<FraudAlertEvent> evaluateTransaction(FraudEvaluationRequest request) {
+    public Mono<FraudAlertEvent> evaluateTransaction(FraudEvaluationRequest request, ExchangeFunction customExchange) {
         Mono<Integer> amountRisk = Mono.fromSupplier(() ->
                 request.amount().compareTo(new BigDecimal("10000")) >= 0 ? 55 : 15);
 
@@ -44,9 +52,21 @@ public class ReactiveFraudScoringService {
                 .onErrorReturn(10)
                 .defaultIfEmpty(10);
 
-        return Mono.zip(amountRisk, geoRisk, redisVelocityRisk)
+        WebClient sanctionClient = customExchange != null
+                ? WebClient.builder().exchangeFunction(customExchange).build()
+                : this.webClient;
+
+        Mono<Integer> sanctionWebClientRisk = sanctionClient.get()
+                .uri("http://localhost:8086/api/v1/sanctions/{accountId}", request.accountId())
+                .retrieve()
+                .bodyToMono(String.class)
+                .timeout(Duration.ofMillis(100))
+                .map(body -> body.contains("WATCHLIST") ? 25 : 0)
+                .onErrorReturn(0);
+
+        return Mono.zip(amountRisk, geoRisk, redisVelocityRisk, sanctionWebClientRisk)
                 .map(tuple -> {
-                    int score = Math.min(100, tuple.getT1() + tuple.getT2() + tuple.getT3());
+                    int score = Math.min(100, tuple.getT1() + tuple.getT2() + tuple.getT3() + tuple.getT4());
                     String decision = score >= 75 ? "HOLD_HIGH_RISK" : "ALLOW";
                     FraudAlertEvent event = new FraudAlertEvent(
                             "RX-ALT-" + UUID.randomUUID().toString().substring(0, 8),

@@ -2,17 +2,8 @@ import { create } from 'zustand';
 import { combine, devtools, persist, redux, subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
-export interface AuthState {
-  username: string | null;
-  roles: string[];
-  accessToken: string | null;
-  isAuthenticated: boolean;
-  setSession: (username: string, roles: string[], accessToken: string) => void;
-  clearSession: () => void;
-}
-
 // Demonstrates: persist + devtools + subscribeWithSelector
-export const useAuthStore = create<AuthState>()(
+export const useAuthStore = create(
   devtools(
     subscribeWithSelector(
       persist(
@@ -33,25 +24,18 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-export interface SagaTimelineEntry {
-  sagaId: string;
-  sagaType: string;
-  status: 'STARTED' | 'IN_PROGRESS' | 'COMPENSATING' | 'COMPENSATED' | 'COMPLETED' | 'FAILED_DLQ';
-  steps: string[];
-}
-
 // Demonstrates: immer + devtools + combine
 export const useSagaStore = create(
   devtools(
     immer(
       combine(
-        { sagas: {} as Record<string, SagaTimelineEntry> },
+        { sagas: {} },
         (set) => ({
-          upsertSaga: (entry: SagaTimelineEntry) =>
+          upsertSaga: (entry) =>
             set((draft) => {
               draft.sagas[entry.sagaId] = entry;
             }, false, 'saga/upsert'),
-          appendStep: (sagaId: string, step: string) =>
+          appendStep: (sagaId, step) =>
             set((draft) => {
               if (draft.sagas[sagaId]) {
                 draft.sagas[sagaId].steps.push(step);
@@ -64,15 +48,7 @@ export const useSagaStore = create(
   )
 );
 
-type AuditAction =
-  | { type: 'AUDIT_APPEND'; payload: { id: string; message: string; level: 'INFO' | 'WARN' | 'ERROR' } }
-  | { type: 'AUDIT_CLEAR' };
-
-interface AuditState {
-  entries: Array<{ id: string; message: string; level: 'INFO' | 'WARN' | 'ERROR' }>;
-}
-
-const auditReducer = (state: AuditState, action: AuditAction): AuditState => {
+const auditReducer = (state, action) => {
   switch (action.type) {
     case 'AUDIT_APPEND':
       return { entries: [action.payload, ...state.entries].slice(0, 100) };

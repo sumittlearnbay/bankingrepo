@@ -3,7 +3,15 @@ package com.banking.poc3;
 import com.banking.platform.saga.SagaModels.SagaInstance;
 import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.poc3.camel.EnterpriseEipRoutes;
+import com.banking.poc3.reactive.ReactivePartnerWebClientService;
+import com.banking.poc3.reactive.ReactivePartnerWebClientService.PartnerDispatchRequest;
 import com.banking.poc3.service.IntegrationSagaService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 import org.apache.camel.ProducerTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +36,7 @@ class Poc3IntegrationTest {
 
     @Autowired private IntegrationSagaService sagaService;
     @Autowired private ProducerTemplate camel;
+    @Autowired private ReactivePartnerWebClientService reactivePartner;
 
     @Test
     void exercisesAllCamelEipsIntegrationSagaAndDlq() {
@@ -51,5 +60,22 @@ class Poc3IntegrationTest {
         // 4. External partner 503 -> Saga compensation
         SagaInstance failed = sagaService.executeIntegration("poc3-msg-fail", "XML", "<swift>MT103</swift>", true);
         assertEquals(SagaStatus.COMPENSATED, failed.getStatus());
+    }
+
+    @Test
+    void verifiesReactiveWebClientPartnerDispatchAndFallback() {
+        ExchangeFunction stubPartnerOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"dispatchId\":\"DSP-1\",\"partnerCode\":\"SWIFT\",\"status\":\"ACCEPTED\",\"channel\":\"WEBCLIENT_HTTP\",\"timestamp\":\"2026-12-06T10:00:00Z\"}")
+                .build());
+
+        StepVerifier.create(reactivePartner.dispatchReactive(new PartnerDispatchRequest("SWIFT", "XML", "<mt103/>"), stubPartnerOk))
+                .assertNext(ack -> assertEquals("ACCEPTED", ack.status()))
+                .verifyComplete();
+
+        ExchangeFunction stubPartnerDown = req -> Mono.error(new RuntimeException("Partner 503"));
+        StepVerifier.create(reactivePartner.dispatchReactive(new PartnerDispatchRequest("ACH", "JSON", "{}"), stubPartnerDown))
+                .assertNext(ack -> assertEquals("QUEUED_DLQ_FALLBACK", ack.status()))
+                .verifyComplete();
     }
 }

@@ -22,7 +22,9 @@ Exercises all 28 Camel DSL EIPs across `direct:partnerInbound`, `direct:batchPip
 - **Transformation & Splitting:** `split`, `aggregate` (concat `AggregationStrategy`), `marshal`/`unmarshal` (Jackson JSON), `bean`, `enrich`, `pollEnrich`
 - **Reliability & Traffic Control:** `idempotentConsumer` (`MemoryIdempotentRepository`), `wireTap`, `throttle`, `validate`, `multicast().parallelProcessing()`, `onException().handled(true)`, `doTry`/`doCatch`/`doFinally`
 - **Spring Integration & Observability:** `spring-boot-starter-integration` + `banking-observability` + Grafana [`poc3-camel.json`](../infrastructure/grafana/dashboards/poc3-camel.json)
-- **Frontend ([`App.tsx`](frontend/src/App.tsx)):** React 19 `useImperativeHandle` + `forwardRef`, `useRef`, `useState` for interactive XML payload validation preview.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useImperativeHandle` + `forwardRef`, `useRef`, `useState` for interactive XML payload validation preview.
+
+- **Spring WebFlux & `WebClient` ([`ReactivePartnerWebClientService.java`](integration-hub-service/src/main/java/com/banking/poc3/reactive/ReactivePartnerWebClientService.java) & [`IntegrationController.java`](integration-hub-service/src/main/java/com/banking/poc3/api/IntegrationController.java)):** Non-blocking `WebClient` partner HTTP dispatch (`POST /api/v1/integration/reactive/dispatch`) with `Retry.max(1)` + DLQ fallback and live `GET /api/v1/integration/reactive/stream` SSE feed.
 
 ## 3. Build, Test & Deployment
 
@@ -30,8 +32,8 @@ Exercises all 28 Camel DSL EIPs across `direct:partnerInbound`, `direct:batchPip
 # Run POC 3 integration & Camel EIP tests (JDK 21)
 ..\build.ps1 test -pl poc-3-integration-platform/integration-hub-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm deployment
 helm upgrade --install poc3-service ..\infrastructure\helm\banking-service `

@@ -1,14 +1,19 @@
-import React, { useActionState, useId, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useActionState,
+  useCallback,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { BankingShell, useAxiosInterceptor, useSagaStore } from '@banking/shared-kit';
 
-export interface KycInspectorHandle {
-  focusNotes: () => void;
-  resetNotes: () => void;
-}
-
-const KycInspector = React.forwardRef<KycInspectorHandle>((_, ref) => {
+const KycInspector = forwardRef((_, ref) => {
   const [notes, setNotes] = useState('KYC Ready');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef(null);
 
   useImperativeHandle(ref, () => ({
     focusNotes: () => inputRef.current?.focus(),
@@ -23,9 +28,7 @@ const KycInspector = React.forwardRef<KycInspectorHandle>((_, ref) => {
   );
 });
 
-type OnboardingAction = { type: 'NEXT_STEP'; step: string } | { type: 'RESET' };
-
-function onboardingReducer(state: string[], action: OnboardingAction): string[] {
+function onboardingReducer(state, action) {
   return action.type === 'NEXT_STEP' ? [...state, action.step] : [];
 }
 
@@ -33,8 +36,8 @@ export function App() {
   const emailId = useId();
   const api = useAxiosInterceptor();
   const upsertSaga = useSagaStore((s) => s.upsertSaga);
-  const kycRef = useRef<KycInspectorHandle>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const kycRef = useRef(null);
+  const cardRef = useRef(null);
   const [panelWidth, setPanelWidth] = useState(0);
   const [steps, dispatch] = useReducer(onboardingReducer, ['READY']);
 
@@ -44,8 +47,10 @@ export function App() {
     }
   }, []);
 
+  const focusKycNotes = useCallback(() => kycRef.current?.focusNotes(), []);
+
   const [formState, submitOnboarding, isPending] = useActionState(
-    async (_prev: { message: string }, formData: FormData) => {
+    async (_prev, formData) => {
       const fullName = String(formData.get('fullName') || '');
       const email = String(formData.get('email') || '');
       dispatch({ type: 'NEXT_STEP', step: `SUBMITTED:${email}` });
@@ -64,7 +69,7 @@ export function App() {
           steps: ['CUSTOMER_REGISTRATION', 'KYC_VERIFICATION', 'CREATE_ACCOUNT', 'ACTIVATE_ACCOUNT'],
         });
         return { message: `Onboarded ${fullName} (${res.data.status})` };
-      } catch (err) {
+      } catch {
         return { message: `API Demo Mode (offline): ${fullName} queued` };
       }
     },
@@ -76,7 +81,7 @@ export function App() {
       <div ref={cardRef}>
         <p>Measured Layout Width: {Math.round(panelWidth)}px | Workflow Trace: {steps.join(' -> ')}</p>
         <KycInspector ref={kycRef} />
-        <button type="button" onClick={() => kycRef.current?.focusNotes()}>Focus KYC Note</button>
+        <button type="button" onClick={focusKycNotes}>Focus KYC Note</button>
         <form action={submitOnboarding} style={{ marginTop: 12, display: 'grid', gap: 8, maxWidth: 380 }}>
           <input name="fullName" placeholder="Full Name" required />
           <label htmlFor={emailId}>Customer Email</label>

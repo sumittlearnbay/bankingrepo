@@ -41,7 +41,7 @@ flowchart LR
   - Functional `RouterFunction` at `GET /api/v1/fraud/reactive/health-router`
   - Reactive JWT resource server via `@EnableWebFluxSecurity` & `@EnableReactiveMethodSecurity`
 
-### C. Frontend ([`App.tsx`](frontend/src/App.tsx))
+### C. Frontend ([`App.jsx`](frontend/src/App.jsx))
 - React 19 `useDeferredValue`, `useTransition`, `useMemo`, `useEffectEvent`, `useEffect`, custom `useDebounce` from `@banking/shared-kit`, and live `EventSource('/api/v1/fraud/reactive/stream')`.
 
 ## 3. Build, Test & Deployment
@@ -50,8 +50,8 @@ flowchart LR
 # Run Kafka Streams + Saga tests and WebFlux Reactive tests (JDK 21)
 ..\build.ps1 test -pl poc-5-fraud-engine/fraud-engine-service,poc-5-fraud-engine/fraud-reactive-stream-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm deployments (core + reactive service)
 helm upgrade --install poc5-service ..\infrastructure\helm\banking-service `

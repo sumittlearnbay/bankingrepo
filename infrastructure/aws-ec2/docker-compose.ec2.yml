@@ -1,0 +1,93 @@
+services:
+  api-gateway:
+    restart: unless-stopped
+    depends_on:
+      - redis
+      - keycloak
+
+  poc1-account:
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  poc2-payment:
+    restart: unless-stopped
+    environment:
+      BANKING_POC2_FX_RISK_BASE_URL: http://poc5-fraud-reactive:8088
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  poc3-integration:
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc3_integration
+      SPRING_DATASOURCE_USERNAME: banking
+      SPRING_DATASOURCE_PASSWORD: banking_dev_password
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  poc4-settlement:
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc4_settlement
+      SPRING_DATASOURCE_USERNAME: banking
+      SPRING_DATASOURCE_PASSWORD: banking_dev_password
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  poc5-fraud:
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc5_fraud
+      SPRING_DATASOURCE_USERNAME: banking
+      SPRING_DATASOURCE_PASSWORD: banking_dev_password
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  poc5-fraud-reactive:
+    restart: unless-stopped
+    depends_on:
+      - redis
+
+  poc6-itsm:
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc6_itsm
+      SPRING_DATASOURCE_USERNAME: banking
+      SPRING_DATASOURCE_PASSWORD: banking_dev_password
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ec2-nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - api-gateway
+      - grafana
+      - keycloak
+    volumes:
+      - ./nginx-ec2.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../poc-1-account-management/frontend/dist:/usr/share/nginx/html/poc1:ro
+      - ../../poc-2-payment-platform/frontend/dist:/usr/share/nginx/html/poc2:ro
+      - ../../poc-3-integration-platform/frontend/dist:/usr/share/nginx/html/poc3:ro
+      - ../../poc-4-settlement-platform/frontend/dist:/usr/share/nginx/html/poc4:ro
+      - ../../poc-5-fraud-engine/frontend/dist:/usr/share/nginx/html/poc5:ro
+      - ../../poc-6-itsm-automation/frontend/dist:/usr/share/nginx/html/poc6:ro

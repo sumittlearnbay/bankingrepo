@@ -31,7 +31,7 @@ flowchart LR
 
 - **Idempotent ServiceNow Camel Route ([`ServiceNowIntegrationRoutes.java`](itsm-automation-service/src/main/java/com/banking/poc6/camel/ServiceNowIntegrationRoutes.java)):** Deduplicates alerts by `alertFingerprint` header via `MemoryIdempotentRepository` and configures standard Camel DLQ (`log:poc6-itsm-dlq?level=ERROR`).
 - **Persistent Audit Trail:** Uses shared `SagaOrchestrator` & `SagaAuditRepository` for deterministic restart recovery and audit history.
-- **Frontend ([`App.tsx`](frontend/src/App.tsx)):** React 19 `useSyncExternalStore`, `useLayoutEffect`, `useEffectEvent`, `useEffect`, `useRef`, `useState` for live incident timeline updates.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useSyncExternalStore`, `useLayoutEffect`, `useEffectEvent`, `useEffect`, `useRef`, `useState` for live incident timeline updates.
 
 ## 3. Build, Test & Deployment
 
@@ -39,8 +39,8 @@ flowchart LR
 # Run POC 6 ITSM automation & recovery tests (JDK 21)
 ..\build.ps1 test -pl poc-6-itsm-automation/itsm-automation-service -am
 
-# Typecheck frontend
-npm --prefix frontend run typecheck
+# Build pure React Hooks frontend (Vite)
+npm --prefix frontend run build
 
 # Helm deployment
 helm upgrade --install poc6-service ..\infrastructure\helm\banking-service `

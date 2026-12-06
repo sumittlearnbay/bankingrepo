@@ -1,4 +1,4 @@
-import axios, { AxiosInstance } from 'axios';
+import axios from 'axios';
 import {
   createContext,
   useCallback,
@@ -10,15 +10,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { SagaTimelineEntry, useAuthStore, useSagaStore } from './stores';
+import { useAuthStore, useSagaStore } from './stores';
 
-export interface AuthContextValue {
-  gatewayUrl: string;
-  keycloakUrl: string;
-  realm: string;
-}
-
-export const BankingAuthContext = createContext<AuthContextValue>({
+export const BankingAuthContext = createContext({
   gatewayUrl: 'http://localhost:8080',
   keycloakUrl: 'http://localhost:8180',
   realm: 'enterprise-banking',
@@ -36,7 +30,7 @@ export function useJwt() {
     if (!accessToken) return null;
     try {
       const payload = accessToken.split('.')[1];
-      return JSON.parse(atob(payload)) as Record<string, unknown>;
+      return JSON.parse(atob(payload));
     } catch {
       return null;
     }
@@ -47,17 +41,16 @@ export function useOAuth2() {
   const ctx = useContext(BankingAuthContext);
   const { setSession, clearSession } = useAuth();
   const loginPkceRedirect = useCallback(() => {
-    const authUrl = `${ctx.keycloakUrl}/realms/${ctx.realm}/protocol/openid-connect/auth?client_id=banking-frontend&response_type=code&scope=openid`;
-    return authUrl;
+    return `${ctx.keycloakUrl}/realms/${ctx.realm}/protocol/openid-connect/auth?client_id=banking-frontend&response_type=code&scope=openid`;
   }, [ctx]);
   const demoLogin = useCallback(
-    (username: string, roles: string[]) => setSession(username, roles, 'demo.jwt.token'),
+    (username, roles) => setSession(username, roles, 'demo.jwt.token'),
     [setSession]
   );
   return { loginPkceRedirect, demoLogin, logout: clearSession };
 }
 
-export function useAxiosInterceptor(): AxiosInstance {
+export function useAxiosInterceptor() {
   const ctx = useContext(BankingAuthContext);
   const token = useAuthStore((s) => s.accessToken);
   const instance = useMemo(() => axios.create({ baseURL: ctx.gatewayUrl }), [ctx.gatewayUrl]);
@@ -75,17 +68,17 @@ export function useAxiosInterceptor(): AxiosInstance {
   return instance;
 }
 
-export function useApi<T>(url: string) {
+export function useApi(url) {
   const client = useAxiosInterceptor();
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(null);
 
   const fetchNow = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await client.get<T>(url);
+      const res = await client.get(url);
       setData(res.data);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed');
@@ -97,9 +90,9 @@ export function useApi<T>(url: string) {
   return { data, loading, error, refetch: fetchNow };
 }
 
-export function useWebSocket<T>(wsUrl: string) {
-  const [messages, setMessages] = useState<T[]>([]);
-  const wsRef = useRef<WebSocket | null>(null);
+export function useWebSocket(wsUrl) {
+  const [messages, setMessages] = useState([]);
+  const wsRef = useRef(null);
 
   useEffect(() => {
     if (!wsUrl || typeof WebSocket === 'undefined') return;
@@ -107,7 +100,7 @@ export function useWebSocket<T>(wsUrl: string) {
     wsRef.current = ws;
     ws.onmessage = (evt) => {
       try {
-        setMessages((prev) => [JSON.parse(evt.data) as T, ...prev].slice(0, 50));
+        setMessages((prev) => [JSON.parse(evt.data), ...prev].slice(0, 50));
       } catch {
         // ignore non-json frames
       }
@@ -118,35 +111,35 @@ export function useWebSocket<T>(wsUrl: string) {
   return { messages, socket: wsRef };
 }
 
-export function useKafkaEvents<T>(topic: string, wsUrl = '') {
-  const { messages } = useWebSocket<T>(wsUrl);
+export function useKafkaEvents(topic, wsUrl = '') {
+  const { messages } = useWebSocket(wsUrl);
   useDebugValue(`KafkaTopic:${topic}(${messages.length})`);
   return { topic, events: messages };
 }
 
-export function useAccount(accountId: string) {
-  return useApi<{ accountId: string; status: string; balance: number }>(`/api/v1/accounts/${accountId}`);
+export function useAccount(accountId) {
+  return useApi(`/api/v1/accounts/${accountId}`);
 }
 
-export function useTransaction(txId: string) {
-  return useApi<{ transactionId: string; status: string; amount: number }>(`/api/v1/transactions/${txId}`);
+export function useTransaction(txId) {
+  return useApi(`/api/v1/transactions/${txId}`);
 }
 
-export function useSagaStatus(sagaId: string): SagaTimelineEntry | undefined {
+export function useSagaStatus(sagaId) {
   const saga = useSagaStore((s) => s.sagas[sagaId]);
   useDebugValue(saga ? `${saga.sagaType}:${saga.status}` : 'None');
   return saga;
 }
 
-export function useIncident(incidentId: string) {
-  return useApi<{ incidentId: string; severity: string; status: string }>(`/api/v1/incidents/${incidentId}`);
+export function useIncident(incidentId) {
+  return useApi(`/api/v1/incidents/${incidentId}`);
 }
 
 export function useFraudAlerts() {
-  return useApi<Array<{ alertId: string; riskScore: number; accountId: string }>>('/api/v1/fraud/alerts');
+  return useApi('/api/v1/fraud/alerts');
 }
 
-export function useDebounce<T>(value: T, delayMs: number): T {
+export function useDebounce(value, delayMs) {
   const [debounced, setDebounced] = useState(value);
   useDebugValue(debounced);
   useEffect(() => {
@@ -163,12 +156,12 @@ export function usePagination(initialPage = 1, pageSize = 10) {
   return { page, pageSize, setPage, nextPage, prevPage };
 }
 
-export function usePermissions(requiredRole: string): boolean {
+export function usePermissions(requiredRole) {
   const { roles } = useAuth();
   return useMemo(() => roles.includes(requiredRole) || roles.includes('ADMIN'), [roles, requiredRole]);
 }
 
-export function useBankingThemeStyle(cssText: string) {
+export function useBankingThemeStyle(cssText) {
   useInsertionEffect(() => {
     if (typeof document === 'undefined') return;
     const style = document.createElement('style');

@@ -12,7 +12,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -72,5 +75,12 @@ class Poc5ReactiveFraudTest {
                 .expectStatus().isOk()
                 .expectBody(FraudAlertEvent.class)
                 .value(evt -> assertEquals("ALLOW", evt.decision()));
+
+        // 5. WebClient watchlist enrichment increases score & triggers HOLD_HIGH_RISK
+        ExchangeFunction watchlistHit = req -> Mono.just(ClientResponse.create(HttpStatus.OK).body("WATCHLIST_MATCH").build());
+        StepVerifier.create(scoringService.evaluateTransaction(
+                new FraudEvaluationRequest("ACC-WATCH", new BigDecimal("500"), "GB"), watchlistHit))
+                .assertNext(evt -> assertEquals("HOLD_HIGH_RISK", evt.decision()))
+                .verifyComplete();
     }
 }

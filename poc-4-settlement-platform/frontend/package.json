@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@banking/shared-kit": "*", "react": "19.3.1", "react-dom": "19.3.1" },
-  "devDependencies": { "typescript": "^5.8.0", "@types/react": "^19.1.0" }
+  "scripts": {
+    "dev": "vite --port 3004",
+    "build": "vite build",
+    "preview": "vite preview --port 3004",
+    "check": "vite build"
+  },
+  "dependencies": {
+    "@banking/shared-kit": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
 }
