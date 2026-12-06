@@ -1,0 +1,31 @@
+# POC 5 — Flow & Technology Breakdown (Real-Time Fraud Detection & Risk Engine)
+
+**Services:**
+- `fraud-engine-service` (`:8086`) — Kafka Streams + Virtual-Thread Fraud Review Saga
+- `fraud-reactive-stream-service` (`:8088`) — Spring WebFlux Netty Reactive Scoring & SSE
+- Frontend `@banking/poc5-ui` (`:3005`)
+
+## 1. Step-by-Step Execution Flow
+
+```mermaid
+flowchart LR
+    T_IN["Kafka: fraud-transactions-in (KStream)"] --> TOPO["FraudStreamsTopology (:8086)<br/>leftJoin KTable + 60s Tumbling Window (10s Grace)"]
+    T_PROF["Kafka: customer-risk-profiles (KTable)"] --> TOPO
+    TOPO -->|"count >= 3"| T_OUT["Kafka: fraud-alerts-out"]
+    T_OUT --> SAGA["FraudReviewSagaService<br/>DETECT -> SCORE (VirtualThreads + CountDownLatch + CompletableFuture) -> HOLD -> REVIEW -> DECISION"]
+    CLIENT["API Gateway / Client"] -->|"POST /api/v1/fraud/reactive/evaluate"| RX["WebFlux ReactiveFraudController (:8088)"]
+    RX -->|"Mono.zip"| REDIS["ReactiveStringRedisTemplate (Lettuce)"]
+    RX -->|"Mono.zip"| WC["WebClient Sanction Enrichment"]
+    RX -->|"Sinks.Many -> GET /reactive/stream SSE"| UI["POC 5 React Hooks UI (:3005)"]
+```
+
+## 2. Technology Stack Used
+
+| Layer | Technologies Implemented |
+|---|---|
+| **Stream Processing** | **Apache Kafka Streams (`KStream`, `KTable` materialized state store, `TimeWindows.ofSizeAndGrace(60s, 10s)`, `TopologyTestDriver`)** |
+| **Reactive WebFlux** | **Spring Boot 4.2.0 WebFlux (Netty)**, functional `RouterFunction`, **`WebClient` + `Mono.zip` + `Retry.max` + `Sinks.Many` SSE** (`StepVerifier`, `WebTestClient`) |
+| **Caching & Concurrency** | Reactive Redis (`ReactiveStringRedisTemplate` via Lettuce), Java 21 `Executors.newVirtualThreadPerTaskExecutor()`, `CountDownLatch`, `CompletableFuture.allOf` |
+| **Security & Saga** | `@EnableWebFluxSecurity` + `@EnableReactiveMethodSecurity` + RS256 JWT; `FraudReviewSagaService` with analyst rejection compensation |
+| **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useDeferredValue`, `useTransition`, `useMemo`, `useEffectEvent`, `useEffect`, custom `useDebounce`), live `EventSource` SSE |
+| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc5-fraud.json`), Docker, Helm (`values-poc5.yaml` & `values-poc5-reactive.yaml`), Istio, AWS EC2 |

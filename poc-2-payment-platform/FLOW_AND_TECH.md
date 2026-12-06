@@ -1,0 +1,38 @@
+# POC 2 — Flow & Technology Breakdown (Real-Time Payment & Transaction Platform)
+
+**Services:** `payment-platform-service` (`:8082`) · Frontend `@banking/poc2-ui` (`:3002`)
+
+## 1. Step-by-Step Execution Flow
+
+```mermaid
+sequenceDiagram
+    participant UI as POC 2 React Hooks UI (:3002)
+    participant CTL as PaymentController (:8082)
+    participant WC as ReactivePaymentClientAndStreamService (WebClient)
+    participant RX5 as POC 5 WebFlux (:8088)
+    participant SAGA as PaymentSagaService
+    participant DB as PostgreSQL (poc2_payment)
+
+    UI->>CTL: GET /api/v1/payments/reactive/quote
+    CTL->>WC: WebClient POST /api/v1/fraud/reactive/evaluate (250ms timeout + Retry.backoff)
+    WC->>RX5: Non-blocking HTTP call (or WEBCLIENT_FALLBACK)
+    UI->>CTL: POST /api/v1/payments
+    CTL->>SAGA: executePayment(idempotencyKey, sender, receiver, amount)
+    SAGA->>DB: 1. INITIATE_PAYMENT -> 2. VALIDATE_REQUEST
+    SAGA->>DB: 3. RESERVE_FUNDS -> 4. DEBIT_SENDER -> 5. CREDIT_RECEIVER (ReentrantLock)
+    SAGA->>DB: 6. @Transactional UPDATE_LEDGER + PaymentOutboxEvent (PENDING)
+    SAGA->>DB: 7. CONFIRM_PAYMENT (SETTLED)
+    CTL-->>UI: Emit PaymentStreamEvent via Sinks.Many -> GET /reactive/stream (Flux SSE)
+    Note over SAGA,DB: On ledger failure: postReversalLedger -> reverseReceiverCredit -> refundSender -> releaseReservation
+```
+
+## 2. Technology Stack Used
+
+| Layer | Technologies Implemented |
+|---|---|
+| **Reactive & Streaming** | **Spring WebFlux (`WebClient`, `Mono`, `Flux`, `Sinks.Many`, `Retry.backoff`, `onErrorReturn`)**, SSE (`text/event-stream`) |
+| **Backend & Persistence** | Java 21 Virtual Threads, Spring Boot 4.2.0 MVC + Data JPA + Validation, PostgreSQL 17, Transactional Outbox (`PaymentOutboxEvent` + `relayPendingOutbox()`) |
+| **Concurrency & Locking** | Per-wallet `ReentrantLock` preventing concurrent double-spend / negative balances |
+| **Security & Saga** | RS256 JWT + `@PreAuthorize`, `SagaOrchestrator` with 4-stage reverse compensation |
+| **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useCallback`, `useEffect`), `EventSource` SSE, Vite 6 |
+| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc2-payments.json`), Docker, Helm (`values-poc2.yaml`), Istio, AWS EC2 (`/poc2/` + SSE `proxy_buffering off`) |
