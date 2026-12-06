@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banking.poc2.grpc.proto";
+option java_outer_classname = "PaymentServiceProto";
+
+package banking.poc2;
+
+service PaymentGrpcService {
+  rpc InitiatePayment (GrpcPaymentRequest) returns (GrpcPaymentReply);
+  rpc StreamPayments (GrpcWalletQuery) returns (stream GrpcWalletSnapshot);
+}
+
+message GrpcPaymentRequest {
+  string idempotency_key = 1;
+  string sender_account = 2;
+  string receiver_account = 3;
+  string amount = 4;
+}
+
+message GrpcPaymentReply {
+  string saga_id = 1;
+  string status = 2;
+  string message = 3;
+}
+
+message GrpcWalletQuery {
+  string account_id = 1;
+}
+
+message GrpcWalletSnapshot {
+  string account_id = 1;
+  string available_balance = 2;
+  string reserved_balance = 3;
+}

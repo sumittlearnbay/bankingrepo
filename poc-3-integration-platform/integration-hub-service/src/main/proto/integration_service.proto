@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banking.poc3.grpc.proto";
+option java_outer_classname = "IntegrationServiceProto";
+
+package banking.poc3;
+
+service IntegrationGrpcService {
+  rpc DispatchPartnerMessage (GrpcDispatchRequest) returns (GrpcDispatchReply);
+  rpc StreamDispatches (GrpcStreamQuery) returns (stream GrpcDispatchReply);
+}
+
+message GrpcDispatchRequest {
+  string idempotency_key = 1;
+  string format = 2;
+  string payload = 3;
+}
+
+message GrpcDispatchReply {
+  string saga_id = 1;
+  string status = 2;
+  string channel = 3;
+}
+
+message GrpcStreamQuery {
+  string partner_code = 1;
+}

@@ -1,0 +1,37 @@
+type Query {
+    wallets: [WalletGql!]!
+    walletById(accountId: String!): WalletGql
+}
+
+type Mutation {
+    executePayment(
+        idempotencyKey: String!
+        senderAccount: String!
+        receiverAccount: String!
+        amount: String!
+    ): PaymentSagaResult!
+}
+
+type Subscription {
+    paymentEvents: PaymentEventGql!
+}
+
+type WalletGql {
+    accountId: String!
+    availableBalance: String!
+    reservedBalance: String!
+}
+
+type PaymentSagaResult {
+    sagaId: String!
+    status: String!
+}
+
+type PaymentEventGql {
+    sagaId: String!
+    senderAccount: String!
+    receiverAccount: String!
+    amount: String!
+    status: String!
+    timestamp: String!
+}

@@ -2,7 +2,13 @@ package com.banking.poc1.api;
 
 import com.banking.platform.saga.SagaModels.SagaInstance;
 import com.banking.poc1.domain.AccountDomain.*;
+import com.banking.poc1.reactive.ReactiveAccountKycService;
+import com.banking.poc1.reactive.ReactiveAccountKycService.AccountStreamEvent;
+import com.banking.poc1.reactive.ReactiveAccountKycService.KycExternalCheck;
 import com.banking.poc1.service.OnboardingSagaService;
+import org.springframework.http.MediaType;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -28,10 +34,12 @@ public class AccountController {
 
     private final OnboardingSagaService sagaService;
     private final AccountRepository accountRepo;
+    private final ReactiveAccountKycService reactiveKyc;
 
-    public AccountController(OnboardingSagaService sagaService, AccountRepository accountRepo) {
+    public AccountController(OnboardingSagaService sagaService, AccountRepository accountRepo, ReactiveAccountKycService reactiveKyc) {
         this.sagaService = sagaService;
         this.accountRepo = accountRepo;
+        this.reactiveKyc = reactiveKyc;
     }
 
     @PostMapping
@@ -50,5 +58,16 @@ public class AccountController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public BigDecimal creditAccount(@PathVariable String accountId, @Valid @RequestBody BalanceAdjustRequest req) {
         return sagaService.adjustBalanceSafely(accountId, req.creditAmount());
+    }
+    @GetMapping("/reactive/kyc-check")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public Mono<KycExternalCheck> reactiveKycCheck(@RequestParam String email) {
+        return reactiveKyc.verifyKycWithWebClient(email, null);
+    }
+
+    @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public Flux<AccountStreamEvent> streamAccounts() {
+        return reactiveKyc.streamAccountEvents();
     }
 }

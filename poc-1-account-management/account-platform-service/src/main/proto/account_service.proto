@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banking.poc1.grpc.proto";
+option java_outer_classname = "AccountServiceProto";
+
+package banking.poc1;
+
+service AccountGrpcService {
+  rpc OnboardAccount (GrpcOnboardRequest) returns (GrpcAccountReply);
+  rpc StreamAccountBalanceUpdates (GrpcAccountQuery) returns (stream GrpcBalanceUpdate);
+}
+
+message GrpcOnboardRequest {
+  string idempotency_key = 1;
+  string full_name = 2;
+  string email = 3;
+  string initial_deposit = 4;
+}
+
+message GrpcAccountReply {
+  string saga_id = 1;
+  string status = 2;
+  string message = 3;
+}
+
+message GrpcAccountQuery {
+  string account_id = 1;
+}
+
+message GrpcBalanceUpdate {
+  string account_id = 1;
+  string balance = 2;
+  string status = 3;
+}

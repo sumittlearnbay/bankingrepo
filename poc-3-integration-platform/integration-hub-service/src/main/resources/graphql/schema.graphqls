@@ -1,0 +1,34 @@
+type Query {
+    integrationStatus: IntegrationHealthGql!
+}
+
+type Mutation {
+    executeIntegration(
+        idempotencyKey: String!
+        format: String!
+        payload: String!
+    ): IntegrationSagaResult!
+}
+
+type Subscription {
+    dispatchEvents: DispatchEventGql!
+}
+
+type IntegrationHealthGql {
+    hubName: String!
+    dlqCount: Int!
+    deliveredCount: Int!
+}
+
+type IntegrationSagaResult {
+    sagaId: String!
+    status: String!
+}
+
+type DispatchEventGql {
+    dispatchId: String!
+    partnerCode: String!
+    status: String!
+    channel: String!
+    timestamp: String!
+}

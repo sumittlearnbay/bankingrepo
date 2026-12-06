@@ -1,0 +1,40 @@
+type Query {
+    settlements: [SettlementGql!]!
+    reconciliationReport: ReconciliationGql!
+}
+
+type Mutation {
+    settleBatch(
+        idempotencyKey: String!
+        settlementId: String!
+        amount: String!
+    ): SettlementSagaResult!
+}
+
+type Subscription {
+    settlementEvents: SettlementEventGql!
+}
+
+type SettlementGql {
+    settlementId: String!
+    amount: String!
+    state: String!
+}
+
+type ReconciliationGql {
+    totalSettled: String!
+    totalLedger: String!
+    balanced: Boolean!
+}
+
+type SettlementSagaResult {
+    sagaId: String!
+    status: String!
+}
+
+type SettlementEventGql {
+    settlementId: String!
+    amount: String!
+    status: String!
+    timestamp: String!
+}

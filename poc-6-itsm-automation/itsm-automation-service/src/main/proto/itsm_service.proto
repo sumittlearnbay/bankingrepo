@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banking.poc6.grpc.proto";
+option java_outer_classname = "ItsmServiceProto";
+
+package banking.poc6;
+
+service ItsmGrpcService {
+  rpc TriggerIncident (GrpcAlertRequest) returns (GrpcIncidentReply);
+  rpc StreamIncidents (GrpcIncidentQuery) returns (stream GrpcIncidentUpdate);
+}
+
+message GrpcAlertRequest {
+  string alert_fingerprint = 1;
+  string signal_type = 2;
+  bool fail_verification = 3;
+}
+
+message GrpcIncidentReply {
+  string saga_id = 1;
+  string status = 2;
+  string signal_type = 3;
+}
+
+message GrpcIncidentQuery {
+  string severity = 1;
+}
+
+message GrpcIncidentUpdate {
+  string incident_id = 1;
+  string severity = 2;
+  string status = 3;
+}

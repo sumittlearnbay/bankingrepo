@@ -1,15 +1,15 @@
 # Enterprise Banking Suite — Implementation & Acceptance Tracker
 
 ## Roadmap Phases Completed
-- **Phase 0:** Monorepo scaffold, BOM version lock (Java 21/17, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Camel 4.24.0, Narayana 7.3.4, React 19.3.1, Zustand 5.1.0)
+- **Phase 0:** Monorepo scaffold, BOM version lock (Java 21/17, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Camel 4.24.0, Narayana 7.3.4, gRPC 1.84.1, Protobuf 4.36.2, Spring GraphQL 2.1.0, React 19.3.1, Zustand 5.1.0)
 - **Phase 1:** `java-spring-lab/` (`java17-compat`, `java21-concurrency`, `spring-core-templates`, `tx-proxy-vs-aspectj`)
 - **Phase 2:** `infrastructure/compose/docker-compose.yml` (Postgres 17, Redis 7, Kafka KRaft + UI, Keycloak 26, OTel Collector, Tempo, Prometheus, Grafana)
 - **Phase 3:** `shared-platform/security/` (`jwt-security`, `oauth2-client`) + `shared-platform/api-gateway/`
 - **Phase 4:** `shared-platform/saga-framework/saga-orchestrator/` + `shared-platform/messaging/` (`kafka-common` + Lettuce sync/async/reactive, `camel-common`)
 - **Phase 5:** `shared-platform/observability/banking-observability/` + 6 provisioned Grafana dashboards
-- **Phase 6:** `shared-platform/frontend/shared-kit/` (all 15 shared hooks + 6 Zustand middlewares + `BankingShell`)
-- **Phase 7 & 9:** All 6 business POCs (`poc-1` through `poc-6`) backend + React 19 frontend + JUnit 5 tests
-- **Phase 8:** Multi-stage `Dockerfile.service`, Kubernetes namespaces & PVC, reusable Helm chart (`helm/banking-service`), Istio mTLS/Gateway/VirtualService/DestinationRule/RequestAuthentication/AuthorizationPolicy/Fault-Injection
+- **Phase 6:** `shared-platform/frontend/shared-kit/` (all 16 shared hooks + 6 Zustand middlewares + `BankingShell`)
+- **Phase 7 & 9:** All 6 business POCs (`poc-1` through `poc-6`) with REST + **gRPC + GraphQL + Spring WebFlux SSE + `WebClient`** + React 19 Pure Hooks UI + JUnit 5 tests
+- **Phase 8:** Multi-stage `Dockerfile.service`, AWS EC2 Terraform/Nginx/Compose, Kubernetes namespaces & PVC, reusable Helm chart (`helm/banking-service`), Istio mTLS/Gateway/VirtualService/DestinationRule/RequestAuthentication/AuthorizationPolicy/Fault-Injection
 
 ## 23/23 Master Acceptance Checklist Coverage
 | # | Criterion | Primary Module / Evidence |
@@ -19,7 +19,7 @@
 | 3 | Zustand stores & all 6 middleware | `shared-platform/frontend/shared-kit/src/stores.js` |
 | 4 | JWT & OAuth2/OIDC security | `shared-platform/security/` + `infrastructure/keycloak/` |
 | 5 | Java 17 and 21 feature demonstrations | `java17-compat` + `java21-concurrency` |
-| 6 | Spring Boot 4 REST & reactive APIs | `spring-core-templates`, `api-gateway`, `poc-2`, `poc-3`, `poc-5` (`fraud-reactive-stream-service`) |
+| 6 | Spring Boot 4 REST, WebFlux, `WebClient`, GraphQL & gRPC APIs | `spring-core-templates`, `api-gateway`, and **ALL 6 POCs (`poc-1`–`poc-6`)** + `fraud-reactive-stream-service` (`:8088`) |
 | 7 | Apache Camel integration patterns (28 DSLs) | `poc-3-integration-platform` (`EnterpriseEipRoutes.java`) |
 | 8 | Kafka producer, consumer & Streams | `kafka-common` + `poc-5-fraud-engine` (`FraudStreamsTopology`) |
 | 9 | Redis & Lettuce sync/async/reactive APIs | `LettuceOperationsFacade.java` |
@@ -34,11 +34,11 @@
 | 18 | Kubernetes deployments | `infrastructure/kubernetes/` & Helm templates |
 | 19 | Helm charts | `infrastructure/helm/banking-service/` |
 | 20 | Istio mTLS & traffic policies | `infrastructure/istio/banking-mesh-policies.yaml` |
-| 21 | Automated tests & API contracts | JUnit 5 suites across all modules |
+| 21 | Automated tests & API contracts | JUnit 5 suites (`MockMvc`/`WebTestClient`/`ExecutionGraphQlServiceTester`/`InProcessChannelBuilder`/`StepVerifier`) across all modules |
 | 22 | Failure injection & recovery demos | Compensation, DLQ, concurrency race, & Istio fault rules |
 | 23 | Architecture & portfolio documentation | `README.md`, `ROADMAP_TRACKER.md`, `COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md`, `COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md`, `FLOW_AND_TECH_STACK.md`, per-POC `README.md` / `FLOW_AND_TECH.md` / `UI_AND_HOOKS.md` |
 
 ## Additional Completed Enhancements
-- **Spring WebFlux + `WebClient` across 3 POCs:** Added non-blocking `WebClient`, `Mono`/`Flux`, and `Sinks.Many` SSE streams in **POC 2** (`payment-platform-service`), **POC 3** (`integration-hub-service`), and **POC 5** (`fraud-reactive-stream-service` `:8088`).
+- **Full Multi-Protocol Support in ALL 6 POCs:** Every POC (`poc-1` through `poc-6`) implements **gRPC** (`:9091`–`:9096` Protobuf stubs + `BindableService`), **GraphQL** (`/graphql` Query/Mutation/Subscription), **Spring WebFlux** (`Mono`/`Flux`/`Sinks.Many` SSE streams), and **non-blocking `WebClient`** (with `.timeout()`, `Retry`, fallback) verified by tests.
 - **Pure React 19 Hooks UIs (Zero TypeScript):** Converted `shared-kit` and `poc-1`–`poc-6` UIs to pure `.js`/`.jsx` React Hooks + Zustand 5 + Vite 6 builds (`UI_AND_HOOKS.md` + `COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md`).
 - **AWS EC2 Deployment Suite:** Added Terraform, `user-data-ec2.sh`, `docker-compose.ec2.yml`, SSE-enabled `nginx-ec2.conf`, and `deploy-ec2.ps1`/`.sh` under `infrastructure/aws-ec2/`.

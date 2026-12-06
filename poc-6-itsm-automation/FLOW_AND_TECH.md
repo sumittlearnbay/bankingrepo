@@ -1,25 +1,26 @@
 # POC 6 — Flow & Technology Breakdown (ITSM Automation & AIOps Platform)
 
-**Services:** `itsm-automation-service` (`:8087`) · Frontend `@banking/poc6-ui` (`:3006`)
+**Services:** `itsm-automation-service` (`:8087` HTTP, `:9096` gRPC, `/graphql` GraphQL) · Frontend `@banking/poc6-ui` (`:3006`)
 
 ## 1. Step-by-Step Execution Flow
 
 ```mermaid
 sequenceDiagram
     participant UI as POC 6 React Hooks UI (:3006)
-    participant SAGA as IncidentAutomationSagaService (:8087)
+    participant CTL as ItsmController (:8087) / GraphQL / gRPC (:9096)
+    participant SAGA as IncidentAutomationSagaService
     participant CAMEL as ServiceNowIntegrationRoutes
+    participant WC as ReactiveItsmNotifierService (WebFlux + WebClient)
     participant DB as PostgreSQL / H2 (poc6_itsm)
 
-    UI->>SAGA: Alert Signal (HTTP_500_STORM / DB_POOL_EXHAUSTION / LATENCY_SPIKE)
-    SAGA->>SAGA: 1. DETECT -> 2. CLASSIFY (P1_CRITICAL vs P2_HIGH)
+    UI->>CTL: POST /api/v1/incidents/alerts | GraphQL handleAlert | gRPC TriggerIncident
+    CTL->>SAGA: 1. DETECT -> 2. CLASSIFY (P1_CRITICAL vs P2_HIGH)
     SAGA->>CAMEL: 3. CREATE_INCIDENT -> direct:createServiceNowIncident (Idempotent on alertFingerprint)
     CAMEL-->>DB: Save IncidentTicket + ServiceNow sysId
-    SAGA->>DB: 4. ASSIGN_TEAM (SRE_ONCALL_TIER1 / PLATFORM_OPS_TIER2)
-    SAGA->>DB: 5. EXECUTE_RECOVERY (RECOVERING)
-    SAGA->>SAGA: 6. VERIFY (health probe check)
-    SAGA->>DB: 7. CLOSE (IncidentStatus.CLOSED)
-    Note over SAGA,DB: If VERIFY fails -> compensate CREATE_INCIDENT -> IncidentStatus.ESCALATED_MANUAL + full audit trail
+    SAGA->>DB: 4. ASSIGN_TEAM -> 5. EXECUTE_RECOVERY -> 6. VERIFY -> 7. CLOSE
+    CTL->>WC: WebClient notify PagerDuty (250ms timeout + Retry.backoff + ESCALATED_FALLBACK)
+    WC-->>UI: Emit IncidentStreamEvent via Sinks.Many -> GET /reactive/stream SSE & GraphQL incidentEvents
+    Note over SAGA,DB: If VERIFY fails -> compensate CREATE_INCIDENT -> ESCALATED_MANUAL + SagaAuditRepository trail
 ```
 
 ## 2. Technology Stack Used
@@ -27,6 +28,7 @@ sequenceDiagram
 | Layer | Technologies Implemented |
 |---|---|
 | **Automation & Saga** | Shared `SagaOrchestrator` (idempotent alert deduplication via `alertFingerprint`, deterministic reverse escalation, `SagaAuditRepository`) |
+| **APIs (REST, gRPC, GraphQL, WebFlux)** | Spring MVC + **gRPC** (`itsm_service.proto`, `ItsmGrpcServiceImpl` `:9096`), **GraphQL** (`schema.graphqls`, `ItsmGraphQlController` Query/Mutation/Subscription), **Spring WebFlux & `WebClient`** (`ReactiveItsmNotifierService` `Mono`/`Flux`/`Sinks.Many`/SSE) |
 | **Integration & EIP** | **Apache Camel 4.24** (`ServiceNowIntegrationRoutes`, `MemoryIdempotentRepository`, standard DLQ `log:poc6-itsm-dlq`) |
 | **Backend & Persistence** | Java 21, Spring Boot 4.2.0 MVC + Data JPA, PostgreSQL / H2 (`IncidentTicket`, `IncidentStatus`, `Severity`) |
 | **Security & Observability** | RS256 JWT (`jwt-security`), OpenTelemetry, Prometheus, Grafana (`poc6-itsm.json`) |

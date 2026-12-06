@@ -1,0 +1,36 @@
+type Query {
+    accounts: [BankAccountGql!]!
+    accountById(accountId: String!): BankAccountGql
+}
+
+type Mutation {
+    onboardCustomer(
+        idempotencyKey: String!
+        fullName: String!
+        email: String!
+        initialDeposit: String!
+    ): AccountSagaResult!
+}
+
+type Subscription {
+    accountEvents: AccountStreamEventGql!
+}
+
+type BankAccountGql {
+    accountId: String!
+    customerId: String!
+    currency: String!
+    balance: String!
+    status: String!
+}
+
+type AccountSagaResult {
+    sagaId: String!
+    status: String!
+}
+
+type AccountStreamEventGql {
+    accountId: String!
+    status: String!
+    timestamp: String!
+}

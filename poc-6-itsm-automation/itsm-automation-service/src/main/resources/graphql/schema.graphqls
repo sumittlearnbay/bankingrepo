@@ -1,0 +1,36 @@
+type Query {
+    incidents: [IncidentGql!]!
+    incidentById(incidentId: String!): IncidentGql
+}
+
+type Mutation {
+    handleAlert(
+        alertFingerprint: String!
+        signalType: String!
+        failVerification: Boolean!
+    ): ItsmSagaResult!
+}
+
+type Subscription {
+    incidentEvents: IncidentEventGql!
+}
+
+type IncidentGql {
+    incidentId: String!
+    severity: String!
+    status: String!
+    assignedTeam: String
+    serviceNowSysId: String
+}
+
+type ItsmSagaResult {
+    sagaId: String!
+    status: String!
+}
+
+type IncidentEventGql {
+    sagaId: String!
+    signalType: String!
+    status: String!
+    timestamp: String!
+}

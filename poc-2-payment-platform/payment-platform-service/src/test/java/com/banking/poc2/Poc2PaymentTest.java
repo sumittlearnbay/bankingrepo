@@ -3,23 +3,32 @@ package com.banking.poc2;
 import com.banking.platform.saga.SagaModels.SagaInstance;
 import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.poc2.domain.PaymentDomain.*;
+import com.banking.poc2.grpc.PaymentGrpcServiceImpl;
+import com.banking.poc2.grpc.proto.*;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService;
 import com.banking.poc2.service.PaymentSagaService;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.web.reactive.function.client.ClientResponse;
-import org.springframework.web.reactive.function.client.ExchangeFunction;
-import reactor.core.publisher.Mono;
-import reactor.test.StepVerifier;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.graphql.ExecutionGraphQlService;
+import org.springframework.graphql.test.tester.ExecutionGraphQlServiceTester;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,7 +40,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.grpc.server.port=0"
 })
 class Poc2PaymentTest {
 
@@ -47,26 +57,25 @@ class Poc2PaymentTest {
     @Autowired private WalletRepository walletRepo;
     @Autowired private OutboxRepository outboxRepo;
     @Autowired private ReactivePaymentClientAndStreamService reactivePaymentService;
+    @Autowired private PaymentGrpcServiceImpl grpcService;
+    @Autowired private ExecutionGraphQlService graphQlService;
 
     @Test
     void verifiesIdempotencyConcurrentDebitsLedgerCompensationAndOutboxRecovery() throws InterruptedException {
         walletRepo.save(new WalletAccount("W-SENDER", new BigDecimal("1000.00")));
         walletRepo.save(new WalletAccount("W-RECEIVER", new BigDecimal("100.00")));
 
-        // 1. Happy path + duplicate idempotency
         SagaInstance ok = paymentService.executePayment("pay-idem-1", "W-SENDER", "W-RECEIVER", new BigDecimal("100.00"), false);
         assertEquals(SagaStatus.COMPLETED, ok.getStatus());
         SagaInstance dup = paymentService.executePayment("pay-idem-1", "W-SENDER", "W-RECEIVER", new BigDecimal("100.00"), false);
         assertEquals(ok.getSagaId(), dup.getSagaId());
         assertEquals(new BigDecimal("900.00"), walletRepo.findById("W-SENDER").orElseThrow().getAvailableBalance());
 
-        // 2. Ledger failure -> reverse compensation restores sender & receiver balances
         SagaInstance compensated = paymentService.executePayment("pay-fail-ledger", "W-SENDER", "W-RECEIVER", new BigDecimal("200.00"), true);
         assertEquals(SagaStatus.COMPENSATED, compensated.getStatus());
         assertEquals(new BigDecimal("900.00"), walletRepo.findById("W-SENDER").orElseThrow().getAvailableBalance());
         assertEquals(new BigDecimal("200.00"), walletRepo.findById("W-RECEIVER").orElseThrow().getAvailableBalance());
 
-        // 3. Concurrent debit storm (10 virtual threads trying $200 each against $900 -> max 4 succeed, 0 negative!)
         int threads = 10;
         CountDownLatch latch = new CountDownLatch(threads);
         AtomicInteger succeeded = new AtomicInteger();
@@ -90,7 +99,6 @@ class Poc2PaymentTest {
         assertEquals(4, succeeded.get());
         assertEquals(new BigDecimal("100.00"), walletRepo.findById("W-SENDER").orElseThrow().getAvailableBalance());
 
-        // 4. Outbox recovery
         int relayed = paymentService.relayPendingOutbox();
         assertTrue(relayed >= 5);
         assertTrue(outboxRepo.findByStatus(OutboxStatus.PENDING).isEmpty());
@@ -115,5 +123,36 @@ class Poc2PaymentTest {
                     assertEquals("REVIEW_FALLBACK", q.status());
                     assertEquals("WEBCLIENT_FALLBACK", q.source());
                 }).verifyComplete();
+    }
+
+    @Test
+    void verifiesGrpcAndGraphQl() throws Exception {
+        walletRepo.save(new WalletAccount("W-GRPC-A", new BigDecimal("500.00")));
+        walletRepo.save(new WalletAccount("W-GRPC-B", new BigDecimal("100.00")));
+
+        String serverName = "poc2-inproc-" + UUID.randomUUID();
+        Server server = InProcessServerBuilder.forName(serverName).directExecutor().addService(grpcService).build().start();
+        ManagedChannel channel = InProcessChannelBuilder.forName(serverName).directExecutor().build();
+        try {
+            var stub = PaymentGrpcServiceGrpc.newBlockingStub(channel);
+            GrpcPaymentReply reply = stub.initiatePayment(GrpcPaymentRequest.newBuilder()
+                    .setIdempotencyKey("grpc-pay-1")
+                    .setSenderAccount("W-GRPC-A")
+                    .setReceiverAccount("W-GRPC-B")
+                    .setAmount("50.00")
+                    .build());
+            assertEquals("COMPLETED", reply.getStatus());
+        } finally {
+            channel.shutdownNow();
+            server.shutdownNow();
+        }
+
+        var gqlTester = ExecutionGraphQlServiceTester.builder(graphQlService).build();
+        gqlTester.document("mutation { executePayment(idempotencyKey:\"gql-pay-1\", senderAccount:\"W-GRPC-A\", receiverAccount:\"W-GRPC-B\", amount:\"25.00\") { status } }")
+                .execute()
+                .path("executePayment.status").entity(String.class).isEqualTo("COMPLETED");
+        gqlTester.document("query { wallets { accountId availableBalance } }")
+                .execute()
+                .path("wallets[0].accountId").hasValue();
     }
 }

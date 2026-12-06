@@ -5,21 +5,36 @@ import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.platform.saga.SagaOrchestrator;
 import com.banking.platform.saga.SagaRepositories.SagaStateRepository;
 import com.banking.poc1.domain.AccountDomain.*;
+import com.banking.poc1.grpc.AccountGrpcServiceImpl;
+import com.banking.poc1.grpc.proto.*;
+import com.banking.poc1.reactive.ReactiveAccountKycService;
 import com.banking.poc1.service.OnboardingSagaService;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
-import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.graphql.ExecutionGraphQlService;
+import org.springframework.graphql.test.tester.ExecutionGraphQlServiceTester;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
@@ -34,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.grpc.server.port=0"
 })
 @AutoConfigureMockMvc
 class Poc1AccountTest {
@@ -53,6 +69,9 @@ class Poc1AccountTest {
     @Autowired private SagaStateRepository sagaRepo;
     @Autowired private SagaOrchestrator orchestrator;
     @Autowired private MockMvc mockMvc;
+    @Autowired private AccountGrpcServiceImpl grpcService;
+    @Autowired private ExecutionGraphQlService graphQlService;
+    @Autowired private ReactiveAccountKycService reactiveKyc;
 
     @Test
     void verifiesOnboardingSagaCompensationIdempotencyAndConcurrentUpdates() throws Exception {
@@ -80,7 +99,7 @@ class Poc1AccountTest {
         }
         assertEquals(new BigDecimal("750.00"), accountRepo.findById(accountId).orElseThrow().getBalance());
 
-        // 3. Failure compensation: activation fails -> account cancelled for manual review
+        // 3. Failure compensation
         SagaInstance comp = onboardingService.onboard("poc1-idem-fail", "Bob Jones", "bob@bank.local", new BigDecimal("100.00"), true);
         assertEquals(SagaStatus.COMPENSATED, comp.getStatus());
         assertTrue(accountRepo.findAll().stream().anyMatch(a -> a.getStatus() == AccountStatus.CANCELLED_MANUAL_REVIEW));
@@ -88,7 +107,7 @@ class Poc1AccountTest {
         // 4. Restart recovery
         SagaInstance interrupted = SagaInstance.startNew(OnboardingSagaService.SAGA_TYPE, "poc1-recover-1", "carl@bank.local");
         interrupted.setStatus(SagaStatus.IN_PROGRESS);
-        interrupted.setCurrentStepIndex(3); // Activate finished, Publish pending
+        interrupted.setCurrentStepIndex(3);
         sagaRepo.save(interrupted);
         assertEquals(1, orchestrator.recoverInterruptedSagas(Map.of("accountId", accountId)));
         assertEquals(SagaStatus.COMPLETED, sagaRepo.findById(interrupted.getSagaId()).orElseThrow().getStatus());
@@ -105,5 +124,49 @@ class Poc1AccountTest {
                         .content("{\"idempotencyKey\":\"rest-1\",\"fullName\":\"Eva\",\"email\":\"eva@bank.local\",\"initialDeposit\":200,\"simulateFailure\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
+    }
+
+    @Test
+    void verifiesGrpcGraphQlAndWebFluxWebClient() throws Exception {
+        // 1. gRPC In-Process Server & BlockingStub
+        String serverName = "poc1-inproc-" + UUID.randomUUID();
+        Server server = InProcessServerBuilder.forName(serverName).directExecutor().addService(grpcService).build().start();
+        ManagedChannel channel = InProcessChannelBuilder.forName(serverName).directExecutor().build();
+        try {
+            var stub = AccountGrpcServiceGrpc.newBlockingStub(channel);
+            GrpcAccountReply reply = stub.onboardAccount(GrpcOnboardRequest.newBuilder()
+                    .setIdempotencyKey("grpc-poc1-1")
+                    .setFullName("Grace Hopper")
+                    .setEmail("grace@bank.local")
+                    .setInitialDeposit("300.00")
+                    .build());
+            assertEquals("COMPLETED", reply.getStatus());
+        } finally {
+            channel.shutdownNow();
+            server.shutdownNow();
+        }
+
+        // 2. GraphQL Mutation & Query
+        var gqlTester = ExecutionGraphQlServiceTester.builder(graphQlService).build();
+        gqlTester.document("mutation { onboardCustomer(idempotencyKey:\"gql-1\", fullName:\"Ada\", email:\"ada@bank.local\", initialDeposit:\"400\") { status } }")
+                .execute()
+                .path("onboardCustomer.status").entity(String.class).isEqualTo("COMPLETED");
+        gqlTester.document("query { accounts { accountId status } }")
+                .execute()
+                .path("accounts[0].status").hasValue();
+
+        // 3. WebFlux + WebClient
+        ExchangeFunction stubOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"email\":\"ada@bank.local\",\"decision\":\"VERIFIED\",\"provider\":\"KYC_WEBCLIENT\"}")
+                .build());
+        StepVerifier.create(reactiveKyc.verifyKycWithWebClient("ada@bank.local", stubOk))
+                .assertNext(res -> assertEquals("VERIFIED", res.decision()))
+                .verifyComplete();
+
+        ExchangeFunction stubDown = req -> Mono.error(new RuntimeException("Bureau timeout"));
+        StepVerifier.create(reactiveKyc.verifyKycWithWebClient("sanctioned@bank.local", stubDown))
+                .assertNext(res -> assertEquals("REJECTED", res.decision()))
+                .verifyComplete();
     }
 }

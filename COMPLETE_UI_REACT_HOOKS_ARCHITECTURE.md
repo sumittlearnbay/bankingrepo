@@ -19,7 +19,7 @@ flowchart TB
       KC["Keycloak 26 OIDC (:8180)"]
       NGINX["AWS EC2 Nginx (:80) / Vite Dev Proxy (/api)"]
       GW["Spring Cloud Gateway WebFlux (:8080)"]
-      SSE["WebFlux Sinks.Many SSE (/reactive/stream)<br/>POC 2 (:8082), POC 3 (:8083), POC 5 (:8088)"]
+      SSE["WebFlux Sinks.Many SSE (/reactive/stream) + /graphql<br/>ALL 6 POCs (:8081–:8088) | gRPC (:9091–:9096)"]
     end
 
     POCS --> SHELL

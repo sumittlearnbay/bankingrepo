@@ -1,6 +1,6 @@
 # POC 2 — Real-Time Payment & Transaction Platform
 
-**Ports:** Backend `:8082` (`payment-platform-service`) · Frontend `:3002` (`@banking/poc2-ui`)  
+**Ports:** Backend `:8082` HTTP · `:9092` gRPC · `/graphql` GraphQL (`payment-platform-service`) · Frontend `:3002` (`@banking/poc2-ui`)  
 **API Gateway Route:** `/api/v1/payments/**`, `/api/v1/transactions/**`, `/api/v1/ledger/**` -> `http://poc2-payment:8082`
 
 ## 1. Business Objective & Saga Workflow
@@ -32,37 +32,29 @@ flowchart LR
 
 ## 2. Key Implemented Features
 
-- **Idempotency & Concurrency:** Idempotent `startOrGet` keyed by `idempotencyKey`; per-account `ReentrantLock` prevents double-spend races under parallel debit threads.
-- **Transactional Outbox:** `PaymentOutboxEvent` persisted atomically alongside `LedgerEntry` inside `@Transactional`; `relayPendingOutbox()` publishes pending events (`PENDING` -> `PUBLISHED`).
-- **Database & Virtual Threads:** PostgreSQL (`poc2_payment`) + `spring.threads.virtual.enabled=true` in [`application.yml`](payment-platform-service/src/main/resources/application.yml).
-- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** React 19 `useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useEffect`, `useState`, plus `useAxiosInterceptor` from `@banking/shared-kit`.
+- **gRPC Service ([`payment_service.proto`](payment-platform-service/src/main/proto/payment_service.proto), [`PaymentGrpcServiceImpl.java`](payment-platform-service/src/main/java/com/banking/poc2/grpc/PaymentGrpcServiceImpl.java)):** Exposes `InitiatePayment` and `StreamPayments` on port `:9092`.
+- **GraphQL API ([`schema.graphqls`](payment-platform-service/src/main/resources/graphql/schema.graphqls), [`PaymentGraphQlController.java`](payment-platform-service/src/main/java/com/banking/poc2/graphql/PaymentGraphQlController.java)):** `wallets`, `walletById` (`@QueryMapping`), `executePayment` (`@MutationMapping`), and `paymentEvents` (`@SubscriptionMapping`).
+- **Spring WebFlux & `WebClient` ([`ReactivePaymentClientAndStreamService.java`](payment-platform-service/src/main/java/com/banking/poc2/reactive/ReactivePaymentClientAndStreamService.java)):** Async pre-check risk/FX quote (`Mono`) + live SSE stream (`Flux<PaymentStreamEvent>`).
+- **Idempotency, Concurrency & Outbox:** `ReentrantLock` double-spend prevention + `PaymentOutboxEvent` transactional outbox relay.
+- **Frontend ([`App.jsx`](frontend/src/App.jsx)):** Pure React 19 Hooks (`.jsx`).
 
-- **Spring WebFlux & `WebClient` ([`ReactivePaymentClientAndStreamService.java`](payment-platform-service/src/main/java/com/banking/poc2/reactive/ReactivePaymentClientAndStreamService.java)):** Non-blocking `WebClient` pre-check against POC 5 Fraud Reactive (`:8088`) with `250ms` timeout, `Retry.backoff`, and reactive fallback, plus a `Sinks.Many` live payment SSE stream.
+## 3. REST, WebFlux, GraphQL & gRPC APIs
 
-## 3. REST & Reactive API Endpoints ([`PaymentController.java`](payment-platform-service/src/main/java/com/banking/poc2/api/PaymentController.java))
-
-| Method | Path | Roles | Description |
+| Protocol | Path / RPC | Roles / Mapping | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/payments` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Executes `POC2_REALTIME_PAYMENT` Saga (supports `failLedger` failure simulation) |
-| `GET` | `/api/v1/payments/reactive/quote` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Non-blocking `WebClient` `Mono<PreCheckQuote>` pre-check |
-| `GET` | `/api/v1/payments/reactive/stream` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Live reactive SSE `Flux<PaymentStreamEvent>` (`text/event-stream`) |
+| `REST POST` | `/api/v1/payments` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Executes idempotent payment Saga & emits SSE event |
+| `WebClient GET` | `/api/v1/payments/reactive/quote` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Non-blocking `WebClient` pre-check (`Mono<PreCheckQuote>`) |
+| `WebFlux SSE` | `/api/v1/payments/reactive/stream` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Live reactive SSE `Flux<PaymentStreamEvent>` (`text/event-stream`) |
+| `GraphQL` | `/graphql` | `wallets`, `walletById`, `executePayment`, `paymentEvents` | Query, Mutation & Reactive Subscription |
+| `gRPC` | `:9092` (`PaymentGrpcService`) | `InitiatePayment`, `StreamPayments` | Protobuf RPC & server streaming |
 
 ## 4. Build, Test & Deployment
 
 ```powershell
-# Run POC 2 unit & integration tests (JDK 21)
-..\build.ps1 test -pl poc-2-payment-platform/payment-platform-service -am
-
-# Build pure React Hooks frontend (Vite)
+..uild.ps1 test -pl poc-2-payment-platform/payment-platform-service -am
 npm --prefix frontend run build
-
-# Helm deployment
-helm upgrade --install poc2-service ..\infrastructure\helm\banking-service `
-  -f ..\infrastructure\helm\banking-service\values-poc2.yaml `
-  --namespace poc-2 --create-namespace
 ```
 
-- **Tests:** [`Poc2PaymentTest.java`](payment-platform-service/src/test/java/com/banking/poc2/Poc2PaymentTest.java) verifies idempotency, concurrent debits without negative balances, full ledger reversal compensation on `failLedger=true`, and outbox relay recovery.
-- **Observability:** Grafana dashboard [`poc2-payments.json`](../infrastructure/grafana/dashboards/poc2-payments.json), Prometheus `/actuator/prometheus`, OpenTelemetry.
-
+- **Tests:** [`Poc2PaymentTest.java`](payment-platform-service/src/test/java/com/banking/poc2/Poc2PaymentTest.java) verifies idempotency, concurrent debits, ledger compensation, outbox relay, **gRPC**, **GraphQL**, and **WebFlux/`WebClient`** `StepVerifier`.
+- **Observability:** Grafana dashboard [`poc2-payments.json`](../infrastructure/grafana/dashboards/poc2-payments.json).
 - **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

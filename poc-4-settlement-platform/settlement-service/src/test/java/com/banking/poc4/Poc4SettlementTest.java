@@ -5,22 +5,38 @@ import com.banking.platform.saga.SagaModels.SagaStatus;
 import com.banking.platform.saga.SagaOrchestrator;
 import com.banking.platform.saga.SagaRepositories.SagaStateRepository;
 import com.banking.poc4.domain.SettlementDomain.*;
+import com.banking.poc4.grpc.SettlementGrpcServiceImpl;
+import com.banking.poc4.grpc.proto.*;
+import com.banking.poc4.reactive.ReactiveSettlementNotifierService;
 import com.banking.poc4.service.SettlementSagaService;
 import com.banking.poc4.xa.TwoPhaseCommitCoordinator;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.graphql.ExecutionGraphQlService;
+import org.springframework.graphql.test.tester.ExecutionGraphQlServiceTester;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.grpc.server.port=0"})
 class Poc4SettlementTest {
 
     @TestConfiguration
@@ -38,45 +54,83 @@ class Poc4SettlementTest {
     @Autowired private SettlementOutboxRepo outboxRepo;
     @Autowired private SagaStateRepository sagaRepo;
     @Autowired private SagaOrchestrator orchestrator;
+    @Autowired private SettlementGrpcServiceImpl grpcService;
+    @Autowired private ExecutionGraphQlService graphQlService;
+    @Autowired private ReactiveSettlementNotifierService reactiveNotifier;
 
     @Test
     void verifiesXaTwoPhaseCommitRollbackAndCommitPlusSagaOutboxAndReconciliation() throws Exception {
-        // 1. XA 2PC Happy Path (commits both DBs atomically)
         xaCoordinator.executeXaTwoPhaseCommit("XA-OK-1", new BigDecimal("5000.00"), false);
         assertTrue(xaCoordinator.existsInSettlementXa("XA-OK-1"));
         assertTrue(xaCoordinator.existsInLedgerXa("XA-OK-1"));
 
-        // 2. XA 2PC Failure on Resource 2 (rolls back Resource 1 AND Resource 2!)
         assertThrows(IllegalStateException.class,
                 () -> xaCoordinator.executeXaTwoPhaseCommit("XA-FAIL-1", new BigDecimal("9999.00"), true));
         assertFalse(xaCoordinator.existsInSettlementXa("XA-FAIL-1"));
         assertFalse(xaCoordinator.existsInLedgerXa("XA-FAIL-1"));
 
-        // 3. Saga Happy Path + Duplicate Prevention + Outbox
         SagaInstance ok = settlementService.settle("settle-idem-1", "SET-1", new BigDecimal("1200.00"), false);
         assertEquals(SagaStatus.COMPLETED, ok.getStatus());
         SagaInstance dup = settlementService.settle("settle-idem-1", "SET-1", new BigDecimal("1200.00"), false);
         assertEquals(ok.getSagaId(), dup.getSagaId());
         assertFalse(outboxRepo.findByPublishedFalse().isEmpty());
 
-        // 4. Saga Compensation on Reconciliation Failure
         SagaInstance comp = settlementService.settle("settle-idem-fail", "SET-2", new BigDecimal("800.00"), true);
         assertEquals(SagaStatus.COMPENSATED, comp.getStatus());
         assertEquals(SettlementState.COMPENSATED, settlementRepo.findById("SET-2").orElseThrow().getState());
         assertFalse(ledgerRepo.existsById("SET-2"));
 
-        // 5. Financial Reconciliation + Comparison
         var report = settlementService.runFinancialReconciliation();
         assertTrue(report.balanced());
-        assertEquals(new BigDecimal("1200.00"), report.totalSettled());
+        assertTrue(report.totalSettled().compareTo(new BigDecimal("1200.00")) >= 0);
         assertEquals(3, settlementService.architectureComparison().size());
 
-        // 6. Recovery after orchestrator restart
         SagaInstance crashed = SagaInstance.startNew(SettlementSagaService.SAGA_TYPE, "settle-crash-1", "SET-1");
         crashed.setStatus(SagaStatus.IN_PROGRESS);
         crashed.setCurrentStepIndex(3);
         sagaRepo.save(crashed);
         assertEquals(1, orchestrator.recoverInterruptedSagas(Map.of("failReconcile", false)));
         assertEquals(SagaStatus.COMPLETED, sagaRepo.findById(crashed.getSagaId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void verifiesGrpcGraphQlAndWebFluxWebClient() throws Exception {
+        String serverName = "poc4-inproc-" + UUID.randomUUID();
+        Server server = InProcessServerBuilder.forName(serverName).directExecutor().addService(grpcService).build().start();
+        ManagedChannel channel = InProcessChannelBuilder.forName(serverName).directExecutor().build();
+        try {
+            var stub = SettlementGrpcServiceGrpc.newBlockingStub(channel);
+            GrpcSettlementReply reply = stub.executeSettlement(GrpcSettlementRequest.newBuilder()
+                    .setIdempotencyKey("grpc-poc4-1")
+                    .setSettlementId("SET-GRPC-1")
+                    .setAmount("300.00")
+                    .build());
+            assertEquals("COMPLETED", reply.getStatus());
+            assertTrue(stub.getReconciliation(GrpcReconcileRequest.newBuilder().setScope("ALL").build()).getBalanced());
+        } finally {
+            channel.shutdownNow();
+            server.shutdownNow();
+        }
+
+        var gqlTester = ExecutionGraphQlServiceTester.builder(graphQlService).build();
+        gqlTester.document("mutation { settleBatch(idempotencyKey:\"gql-poc4-1\", settlementId:\"SET-GQL-1\", amount:\"450.00\") { status } }")
+                .execute()
+                .path("settleBatch.status").entity(String.class).isEqualTo("COMPLETED");
+        gqlTester.document("query { reconciliationReport { balanced } }")
+                .execute()
+                .path("reconciliationReport.balanced").entity(Boolean.class).isEqualTo(true);
+
+        ExchangeFunction stubOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"settlementId\":\"SET-RX-1\",\"status\":\"CLEARED\",\"clearingChannel\":\"FEDWIRE_WEBCLIENT\"}")
+                .build());
+        StepVerifier.create(reactiveNotifier.notifyClearingHouseWithWebClient("SET-RX-1", new BigDecimal("700"), stubOk))
+                .assertNext(ack -> assertEquals("CLEARED", ack.status()))
+                .verifyComplete();
+
+        ExchangeFunction stubDown = req -> Mono.error(new RuntimeException("Clearing offline"));
+        StepVerifier.create(reactiveNotifier.notifyClearingHouseWithWebClient("SET-RX-2", new BigDecimal("900"), stubDown))
+                .assertNext(ack -> assertEquals("QUEUED_RECONCILIATION", ack.status()))
+                .verifyComplete();
     }
 }

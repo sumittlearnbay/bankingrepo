@@ -19,13 +19,13 @@ flowchart TB
     end
 
     subgraph Services["3. Six Business Microservices + Reactive Stream Service"]
-      P1["POC 1: Account & Onboarding (:8081)"]
-      P2["POC 2: Real-Time Payments (:8082) + WebFlux"]
-      P3["POC 3: Integration Hub (:8083) + WebFlux + 28 EIPs"]
-      P4["POC 4: Settlement & 2PC (:8084)"]
-      P5["POC 5: Fraud Streams (:8086)"]
-      P5R["POC 5: Fraud WebFlux Reactive (:8088)"]
-      P6["POC 6: ITSM & AIOps (:8087)"]
+      P1["POC 1: Account (:8081 | gRPC :9091 | GraphQL | WebFlux/WebClient)"]
+      P2["POC 2: Payments (:8082 | gRPC :9092 | GraphQL | WebFlux/WebClient)"]
+      P3["POC 3: Integration (:8083 | gRPC :9093 | GraphQL | WebFlux/WebClient + 28 EIPs)"]
+      P4["POC 4: Settlement (:8084 | gRPC :9094 | GraphQL | WebFlux/WebClient + XA)"]
+      P5["POC 5: Fraud (:8086 | gRPC :9095 | GraphQL | WebFlux/WebClient + KStreams)"]
+      P5R["POC 5: Fraud WebFlux Netty (:8088 | Reactive Redis + WebClient)"]
+      P6["POC 6: ITSM (:8087 | gRPC :9096 | GraphQL | WebFlux/WebClient)"]
     end
 
     subgraph Platform["4. Shared Platform Backbone"]
@@ -110,6 +110,26 @@ classDiagram
 
 ---
 
+### 3.3 Multi-Protocol API Matrix Across All 6 POCs (REST + gRPC + GraphQL + WebFlux SSE + `WebClient`)
+
+Every business POC (`poc-1` .. `poc-6`) implements **all four reactive & RPC paradigms** alongside REST:
+
+| POC | gRPC Service & Port (`.proto`) | GraphQL Controller (`schema.graphqls` `/graphql`) | Spring WebFlux & `WebClient` Service |
+|---|---|---|---|
+| **POC 1** | `AccountGrpcServiceImpl` (`:9091`, `account_service.proto`: `OnboardAccount`, `StreamAccountBalanceUpdates`) | `AccountGraphQlController` (`accounts`, `accountById`, `onboardCustomer`, `accountEvents`) | `ReactiveAccountKycService` (`WebClient` KYC verify + `Sinks.Many` `/reactive/stream`) |
+| **POC 2** | `PaymentGrpcServiceImpl` (`:9092`, `payment_service.proto`: `InitiatePayment`, `StreamPayments`) | `PaymentGraphQlController` (`wallets`, `walletById`, `executePayment`, `paymentEvents`) | `ReactivePaymentClientAndStreamService` (`WebClient` quote + `Sinks.Many` `/reactive/stream`) |
+| **POC 3** | `IntegrationGrpcServiceImpl` (`:9093`, `integration_service.proto`: `DispatchPartnerMessage`, `StreamDispatches`) | `IntegrationGraphQlController` (`integrationStatus`, `executeIntegration`, `dispatchEvents`) | `ReactivePartnerWebClientService` (`WebClient` partner dispatch + `Sinks.Many` `/reactive/stream`) |
+| **POC 4** | `SettlementGrpcServiceImpl` (`:9094`, `settlement_service.proto`: `ExecuteSettlement`, `GetReconciliation`) | `SettlementGraphQlController` (`settlements`, `reconciliationReport`, `settleBatch`, `settlementEvents`) | `ReactiveSettlementNotifierService` (`WebClient` clearing notify + `Sinks.Many` `/reactive/stream`) |
+| **POC 5** | `FraudGrpcServiceImpl` (`:9095`, `fraud_service.proto`: `EvaluateFraud`, `StreamFraudAlerts`) | `FraudGraphQlController` (`fraudStatus`, `reviewTransaction`, `fraudAlertEvents`) | `ReactiveFraudBridgeService` (`:8086`) + Netty `ReactiveFraudScoringService` (`:8088` `Mono.zip` + `WebClient`) |
+| **POC 6** | `ItsmGrpcServiceImpl` (`:9096`, `itsm_service.proto`: `TriggerIncident`, `StreamIncidents`) | `ItsmGraphQlController` (`incidents`, `incidentById`, `handleAlert`, `incidentEvents`) | `ReactiveItsmNotifierService` (`WebClient` PagerDuty dispatch + `Sinks.Many` `/reactive/stream`) |
+
+- **Why Multi-Protocol in Every POC?**
+  - **gRPC (Protobuf + HTTP/2):** Binary, schema-locked, low-latency inter-microservice RPC and server streaming (`StreamObserver<T>`) verified via `InProcessServerBuilder` / `InProcessChannelBuilder`.
+  - **GraphQL (`spring-boot-starter-graphql`):** Strongly typed schema (`schema.graphqls`), exact field selection (`@QueryMapping`/`@MutationMapping`), and real-time push `@SubscriptionMapping` returning Reactor `Flux` verified via `ExecutionGraphQlServiceTester`.
+  - **Spring WebFlux & `WebClient`:** Non-blocking downstream service calls (`WebClient.Builder` + `.timeout()` + `Retry.backoff`/`Retry.max` + `.onErrorReturn`/`.onErrorResume`) and backpressure-safe SSE `Flux` feeds (`Sinks.Many`) verified via `StepVerifier` + `ExchangeFunction`.
+
+---
+
 ## 4. Per-Project LLD Architecture, Flow, Tech & Rationale (POC 1 – POC 6)
 
 ---
@@ -170,7 +190,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21 Virtual Threads, Spring Boot 4.2.0 MVC + Data JPA + Validation, RS256 JWT (`@PreAuthorize`), Apache Camel 4.24 (`BaseEnterpriseRouteBuilder` + DLQ), PostgreSQL 17.
+- **Backend Tech:** Java 21 Virtual Threads, Spring Boot 4.2.0 MVC + Data JPA + Validation, **gRPC (`account_service.proto`, `AccountGrpcServiceImpl` `:9091`)**, **GraphQL (`schema.graphqls`, `AccountGraphQlController`)**, **WebFlux & `WebClient` (`ReactiveAccountKycService` + `/reactive/stream` SSE)**, RS256 JWT (`@PreAuthorize`), Apache Camel 4.24 (`BaseEnterpriseRouteBuilder` + DLQ), PostgreSQL 17.
 - **Why Used:**
   - *Per-account `ReentrantLock` wrapping `TransactionTemplate` (outside tx):* Prevents lost-update race conditions when 20+ virtual threads credit the same account simultaneously (acquiring lock *inside* `@Transactional` would read stale MVCC snapshots before commit).
   - *Fair `Semaphore(5, true)` on KYC Camel route:* Protects external KYC providers from thread storms under virtual-thread concurrency.
@@ -237,7 +257,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21 Virtual Threads, **Spring WebFlux (`WebClient`, `Mono`, `Flux`, `Sinks.Many`, `Retry.backoff`)**, Spring Boot 4.2.0 MVC + Data JPA, Transactional Outbox, `ReentrantLock`, PostgreSQL 17.
+- **Backend Tech:** Java 21 Virtual Threads, **gRPC (`payment_service.proto`, `PaymentGrpcServiceImpl` `:9092`)**, **GraphQL (`schema.graphqls`, `PaymentGraphQlController`)**, **Spring WebFlux & `WebClient` (`Mono`, `Flux`, `Sinks.Many`, `Retry.backoff`)**, Spring Boot 4.2.0 MVC + Data JPA, Transactional Outbox, `ReentrantLock`, PostgreSQL 17.
 - **Why Used:**
   - *Split Reserve → Debit → Credit Saga:* Prevents negative wallet balances under concurrent virtual-thread debits and allows clean step-by-step monetary reversal if downstream ledger fails.
   - *Transactional Outbox (`PaymentOutboxEvent`):* Guarantees atomic DB ledger write + Kafka/event relay without dual-write inconsistency.
@@ -288,7 +308,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21, **Apache Camel 4.24 (all 28 DSL EIPs + Jackson)**, Spring Integration, **Spring WebFlux (`WebClient`, `Mono`, `Flux`, `Sinks.Many`)**, Data JPA (PostgreSQL/H2), RS256 JWT.
+- **Backend Tech:** Java 21, **Apache Camel 4.24 (all 28 DSL EIPs + Jackson)**, Spring Integration, **gRPC (`integration_service.proto`, `IntegrationGrpcServiceImpl` `:9093`)**, **GraphQL (`schema.graphqls`, `IntegrationGraphQlController`)**, **Spring WebFlux & `WebClient` (`Mono`, `Flux`, `Sinks.Many`)**, Data JPA (PostgreSQL/H2), RS256 JWT.
 - **Why Used:**
   - *Apache Camel 28-EIP Pipelines:* Separates partner protocol quirks (XML/JSON, throttling, splitting/aggregating FX rates, wire-tapping, dynamic routing, DLQ) from core business logic.
   - *`doTry`/`doCatch`/`doFinally` split into `direct:` sub-routes:* Keeps Camel exception boundaries deterministic after `multicast()` / `dynamicRouter()`.
@@ -333,7 +353,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21, **Narayana JTA/XA (`7.3.4.Final`) Two-Phase Commit**, Transactional Outbox, Shared `SagaOrchestrator`, Spring Data JPA (PostgreSQL/H2).
+- **Backend Tech:** Java 21, **Narayana JTA/XA (`7.3.4.Final`) Two-Phase Commit**, **gRPC (`settlement_service.proto`, `SettlementGrpcServiceImpl` `:9094`)**, **GraphQL (`schema.graphqls`, `SettlementGraphQlController`)**, **Spring WebFlux & `WebClient` (`ReactiveSettlementNotifierService` + `SettlementController` `/reactive/stream`)**, Transactional Outbox, Shared `SagaOrchestrator`, Spring Data JPA (PostgreSQL/H2).
 - **Why Used:**
   - *Side-by-side XA 2PC vs Saga vs Outbox:* Demonstrates why XA (`tm.commit()`/`rollback()` keeping JDBC connections open until `tx.delistResource(..., TMSUCCESS)`) provides strong ACID across 2 XA DBs at the cost of blocking locks, whereas Saga + Outbox scales across independent microservices.
   - *`runFinancialReconciliation()`:* Continuously verifies eventual consistency between settled amounts and posted ledger amounts.
@@ -387,7 +407,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21 Virtual Threads, **Apache Kafka Streams (`KStream`, `KTable`, `TimeWindows.ofSizeAndGrace(60s, 10s)`)**, **Spring WebFlux Netty (`RouterFunction`, `WebClient`, `Mono.zip`, `Flux`, `Sinks.Many`)**, Reactive Redis (`ReactiveStringRedisTemplate` via Lettuce), `@EnableWebFluxSecurity` + `@EnableReactiveMethodSecurity`.
+- **Backend Tech:** Java 21 Virtual Threads, **Apache Kafka Streams (`KStream`, `KTable`, `TimeWindows.ofSizeAndGrace(60s, 10s)`)**, **gRPC (`fraud_service.proto`, `FraudGrpcServiceImpl` `:9095`)**, **GraphQL (`schema.graphqls`, `FraudGraphQlController`)**, **Spring WebFlux & `WebClient` (`ReactiveFraudBridgeService` on `:8086` + dedicated Netty `ReactiveFraudScoringService` `:8088` w/ `RouterFunction`, `Mono.zip`, `Flux`, `Sinks.Many`)**, Reactive Redis (`ReactiveStringRedisTemplate` via Lettuce), `@EnableWebFluxSecurity` + `@EnableReactiveMethodSecurity`.
 - **Why Used:**
   - *Kafka Streams Window + 10s Grace:* Captures out-of-order/late-arriving mobile payment events accurately within 60-second velocity windows.
   - *Virtual-Thread + `CompletableFuture.allOf` + `CountDownLatch` in `FraudReviewSagaService`:* Runs independent fraud rules concurrently without thread-pool starvation.
@@ -440,7 +460,7 @@ classDiagram
 ```
 
 #### C. Tech Used, Why Used & JDK Methods
-- **Backend Tech:** Java 21, Spring Boot 4.2.0 MVC + Data JPA (PostgreSQL/H2), **Apache Camel 4.24 (`MemoryIdempotentRepository` + DLQ)**, Shared `SagaOrchestrator` & `SagaAuditRepository`, RS256 JWT.
+- **Backend Tech:** Java 21, Spring Boot 4.2.0 MVC + Data JPA (PostgreSQL/H2), **gRPC (`itsm_service.proto`, `ItsmGrpcServiceImpl` `:9096`)**, **GraphQL (`schema.graphqls`, `ItsmGraphQlController`)**, **Spring WebFlux & `WebClient` (`ReactiveItsmNotifierService` + `ItsmController` `/reactive/stream`)**, **Apache Camel 4.24 (`MemoryIdempotentRepository` + DLQ)**, Shared `SagaOrchestrator` & `SagaAuditRepository`, RS256 JWT.
 - **Why Used:**
   - *Alert Fingerprint Idempotency (Saga + Camel):* Prevents alert storms (e.g., repeated HTTP 500 probes) from creating duplicate ServiceNow tickets.
   - *Verification Failure Compensation (`ESCALATED_MANUAL`):* Ensures failed self-healing never silently marks an outage closed — automatically escalates to on-call humans with a full persisted audit log.

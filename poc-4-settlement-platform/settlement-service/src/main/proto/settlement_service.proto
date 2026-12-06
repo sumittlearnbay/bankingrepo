@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banking.poc4.grpc.proto";
+option java_outer_classname = "SettlementServiceProto";
+
+package banking.poc4;
+
+service SettlementGrpcService {
+  rpc ExecuteSettlement (GrpcSettlementRequest) returns (GrpcSettlementReply);
+  rpc GetReconciliation (GrpcReconcileRequest) returns (GrpcReconcileReply);
+}
+
+message GrpcSettlementRequest {
+  string idempotency_key = 1;
+  string settlement_id = 2;
+  string amount = 3;
+}
+
+message GrpcSettlementReply {
+  string saga_id = 1;
+  string status = 2;
+  string settlement_id = 3;
+}
+
+message GrpcReconcileRequest {
+  string scope = 1;
+}
+
+message GrpcReconcileReply {
+  string total_settled = 1;
+  string total_ledger = 2;
+  bool balanced = 3;
+}

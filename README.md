@@ -8,37 +8,38 @@ A unified, production-style enterprise Java 21 / Spring Boot 4.2.0 / React 19 / 
   - `saga-framework/saga-orchestrator/` — Reusable persistent Saga orchestrator with retries, timeouts, idempotency, reverse compensation, restart `RecoveryManager`, audit history, and DLQ
   - `messaging/` (`kafka-common`, `camel-common`) — Kafka envelopes + Lettuce Sync/Async/Reactive + Distributed Lock + Streams facade + Camel DLQ base
   - `observability/banking-observability/` — OpenTelemetry + Micrometer + Prometheus metrics
-  - `frontend/shared-kit/` — React 19 + Zustand 5 (`persist`, `devtools`, `immer`, `redux`, `combine`, `subscribeWithSelector`) + 15 shared hooks + `BankingShell`
-- **6 Independent Business POCs**:
-  1. [poc-1-account-management/](poc-1-account-management/README.md) — Digital Banking & Account Onboarding (`:8081`, `:3001`)
-  2. [poc-2-payment-platform/](poc-2-payment-platform/README.md) — Real-Time Payment, Ledger & Outbox (`:8082`, `:3002`)
-  3. [poc-3-integration-platform/](poc-3-integration-platform/README.md) — Core Banking Middleware with 28 Camel EIPs & Spring Integration (`:8083`, `:3003`)
-  4. [poc-4-settlement-platform/](poc-4-settlement-platform/README.md) — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084`, `:3004`)
-  5. [poc-5-fraud-engine/](poc-5-fraud-engine/README.md) — Real-Time Fraud Engine with Kafka Streams (`:8086`) + **WebFlux Reactive SSE (`:8088`)** + UI (`:3005`)
-  6. [poc-6-itsm-automation/](poc-6-itsm-automation/README.md) — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087`, `:3006`)
+  - `frontend/shared-kit/` — React 19 + Zustand 5 (`persist`, `devtools`, `immer`, `redux`, `combine`, `subscribeWithSelector`) + 16 shared hooks + `BankingShell`
+- **6 Independent Business POCs (All 6 implement REST, gRPC, GraphQL, Spring WebFlux SSE & `WebClient`):**
+  1. [poc-1-account-management/](poc-1-account-management/README.md) — Digital Banking & Account Onboarding (`:8081` HTTP, `:9091` gRPC, `/graphql`, `:3001` UI)
+  2. [poc-2-payment-platform/](poc-2-payment-platform/README.md) — Real-Time Payment, Ledger & Outbox (`:8082` HTTP, `:9092` gRPC, `/graphql`, `:3002` UI)
+  3. [poc-3-integration-platform/](poc-3-integration-platform/README.md) — Core Banking Middleware with 28 Camel EIPs & Spring Integration (`:8083` HTTP, `:9093` gRPC, `/graphql`, `:3003` UI)
+  4. [poc-4-settlement-platform/](poc-4-settlement-platform/README.md) — Distributed Settlement: Narayana XA/JTA 2PC vs Saga vs Outbox + Reconciliation (`:8084` HTTP, `:9094` gRPC, `/graphql`, `:3004` UI)
+  5. [poc-5-fraud-engine/](poc-5-fraud-engine/README.md) — Real-Time Fraud Engine with Kafka Streams (`:8086` HTTP, `:9095` gRPC, `/graphql`) + **WebFlux Reactive SSE (`:8088`)** + `:3005` UI
+  6. [poc-6-itsm-automation/](poc-6-itsm-automation/README.md) — ITSM & AIOps Incident Automation + ServiceNow Camel route (`:8087` HTTP, `:9096` gRPC, `/graphql`, `:3006` UI)
 - **`infrastructure/`**: Docker multi-stage build, **AWS EC2 deployment (`infrastructure/aws-ec2/` with Terraform, User-Data, Nginx SSE proxy & `deploy-ec2` scripts)**, Docker Compose (Postgres 17, Redis 7, Kafka KRaft, Keycloak 26, OTel Collector, Tempo, Prometheus, 6 Grafana dashboards), Kubernetes namespaces, reusable Helm chart (`helm/banking-service`), and Istio mTLS/Canary/Fault-Injection policies.
 
+## Multi-Protocol Coverage Across ALL 6 POCs
+Every business POC (`poc-1` through `poc-6`) exposes and verifies in automated JUnit 5 tests:
+- **gRPC (`spring-boot-starter-grpc-server` + `protobuf-maven-plugin`):** `.proto` contracts (`account_service.proto`, `payment_service.proto`, `integration_service.proto`, `settlement_service.proto`, `fraud_service.proto`, `itsm_service.proto`) on ports `:9091`–`:9096`
+- **GraphQL (`spring-boot-starter-graphql`):** `schema.graphqls` with `@QueryMapping`, `@MutationMapping`, `@SubscriptionMapping` at `/graphql` (+ GraphiQL)
+- **Spring WebFlux (`Mono`/`Flux`/`Sinks.Many`):** Non-blocking reactive SSE event streams (`text/event-stream`) across all 6 POCs + dedicated Netty reactive engine `:8088`
+- **`WebClient` (`spring-boot-starter-webclient`):** Non-blocking HTTP integration calls with `.timeout(...)`, `Retry.backoff`/`Retry.max`, and graceful fallbacks verified via `StepVerifier` + `ExchangeFunction`
+
 ## Architecture Flows & Technology Matrix
-See **[COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md](COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md)** (single master doc with LLD diagrams, flows, tech rationale & JDK/`CompletableFuture` methods), [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md) (complete React 19 Hooks + Zustand 5 UI LLD across all 6 projects), [FLOW_AND_TECH_STACK.md](FLOW_AND_TECH_STACK.md), and each POC's `FLOW_AND_TECH.md` for end-to-end diagrams and exact technologies used.
+See **[COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md](COMPLETE_LLD_FLOW_AND_TECH_ARCHITECTURE.md)** (single master doc with LLD diagrams, flows, tech rationale & JDK/`CompletableFuture` methods), [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md) (complete React 19 Hooks + Zustand 5 UI LLD across all 6 projects), [FLOW_AND_TECH_STACK.md](FLOW_AND_TECH_STACK.md), and each POC's `FLOW_AND_TECH.md`.
 
 ## Quick Start
 
 ```powershell
-# 1. Run full backend test suite (JDK 21)
-.\build.ps1 test
+# 1. Run full backend + pure React Hooks verification (JDK 21 + Vite 6)
+.erify-all.ps1
 
-# 2. Build & verify all 7 React 19 Hooks + Zustand 5 frontend workspaces (pure JS/JSX, no TypeScript)
-npm install
-npm run build
+# 2. Package all deployable boot JARs
+.uild.ps1 package -DskipTests
 
 # 3. Start local shared infrastructure (Postgres, Kafka, Redis, Keycloak, OTel, Tempo, Prometheus, Grafana)
 docker compose -f infrastructure/compose/docker-compose.yml up -d
 ```
-
-## WebFlux + WebClient Coverage (3 POCs + Gateway)
-- **POC 2 (`payment-platform-service`):** Non-blocking `WebClient` pre-check (`Mono`) + live payment `Flux` SSE stream
-- **POC 3 (`integration-hub-service`):** Non-blocking `WebClient` partner dispatch (`Mono`) with DLQ fallback + `Flux` SSE stream
-- **POC 5 (`fraud-reactive-stream-service`):** Dedicated WebFlux Netty server (`:8088`), `Mono.zip` + `WebClient` watchlist enrichment + `ReactiveStringRedisTemplate` + SSE alerts
 
 ## AWS EC2 Deployment
 See [infrastructure/aws-ec2/README.md](infrastructure/aws-ec2/README.md) for Terraform provisioning (`t3.xlarge`), cloud-init bootstrap (`user-data-ec2.sh`), Nginx edge routing (`nginx-ec2.conf`), and remote `deploy-ec2.ps1` / `deploy-ec2.sh`.

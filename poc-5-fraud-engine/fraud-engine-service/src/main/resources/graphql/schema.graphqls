@@ -1,0 +1,35 @@
+type Query {
+    fraudStatus(accountId: String!): FraudRiskGql!
+}
+
+type Mutation {
+    reviewTransaction(
+        idempotencyKey: String!
+        accountId: String!
+        analystRejected: Boolean!
+    ): FraudSagaResult!
+}
+
+type Subscription {
+    fraudAlertEvents: FraudEventGql!
+}
+
+type FraudRiskGql {
+    accountId: String!
+    engine: String!
+    status: String!
+}
+
+type FraudSagaResult {
+    sagaId: String!
+    status: String!
+    riskScore: Int!
+}
+
+type FraudEventGql {
+    sagaId: String!
+    accountId: String!
+    riskScore: Int!
+    status: String!
+    timestamp: String!
+}

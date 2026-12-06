@@ -3,6 +3,9 @@ server:
 spring:
   application:
     name: poc4-settlement-platform
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: jdbc:h2:mem:poc4main;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
@@ -11,3 +14,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  grpc:
+    server:
+      port: ${GRPC_PORT:9094}
+  graphql:
+    graphiql:
+      enabled: true

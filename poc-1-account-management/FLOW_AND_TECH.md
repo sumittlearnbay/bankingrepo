@@ -1,6 +1,6 @@
 # POC 1 — Flow & Technology Breakdown (Digital Banking & Account Management)
 
-**Services:** `account-platform-service` (`:8081`) · Frontend `@banking/poc1-ui` (`:3001`)
+**Services:** `account-platform-service` (`:8081` HTTP, `:9091` gRPC, `/graphql` GraphQL) · Frontend `@banking/poc1-ui` (`:3001`)
 
 ## 1. Step-by-Step Execution Flow
 
@@ -8,20 +8,21 @@
 sequenceDiagram
     participant UI as POC 1 React Hooks UI (:3001)
     participant GW as API Gateway WebFlux (:8080)
-    participant CTL as AccountController (:8081)
+    participant API as REST (:8081) / GraphQL (/graphql) / gRPC (:9091)
+    participant WC as ReactiveAccountKycService (WebFlux + WebClient)
     participant SAGA as OnboardingSagaService
-    participant CAMEL as KycCamelRoutes
+    participant CAMEL as KycCamelRoutes (Semaphore=5)
     participant DB as PostgreSQL (poc1_account)
 
-    UI->>GW: POST /api/v1/onboarding (Axios JWT Interceptor)
-    GW->>CTL: Forward with RBAC (@PreAuthorize CUSTOMER/OPERATOR/ADMIN)
-    CTL->>SAGA: startOrGet("POC1_ACCOUNT_ONBOARDING", idempotencyKey)
+    UI->>GW: POST /api/v1/onboarding | POST /graphql | gRPC OnboardAccount
+    GW->>API: Forward with RS256 JWT RBAC
+    UI->>WC: GET /api/v1/onboarding/reactive/kyc-check -> WebClient Mono (timeout 250ms + Retry.backoff + fallback)
+    API->>SAGA: startOrGet("POC1_ACCOUNT_ONBOARDING", idempotencyKey)
     SAGA->>DB: 1. CUSTOMER_REGISTRATION -> save CustomerEntity
     SAGA->>CAMEL: 2. KYC_VERIFICATION -> direct:kycVerify (Semaphore 5 permits)
-    CAMEL-->>SAGA: VERIFIED / REJECTED
-    SAGA->>DB: 3. CREATE_ACCOUNT -> save BankAccountEntity
+    SAGA->>DB: 3. CREATE_ACCOUNT -> BankAccountEntity
     SAGA->>DB: 4. ACTIVATE_ACCOUNT -> AccountStatus.ACTIVE
-    SAGA-->>SAGA: 5. PUBLISH_ACCOUNT_EVENT
+    SAGA-->>API: 5. PUBLISH_ACCOUNT_EVENT -> emit via Sinks.Many (SSE + GraphQL Subscription)
     Note over SAGA,DB: On failure -> reverse compensation: CANCELLED_MANUAL_REVIEW & MANUAL_REVIEW
 ```
 
@@ -35,7 +36,8 @@ sequenceDiagram
 | Layer | Technologies Implemented |
 |---|---|
 | **Language & Runtime** | Java 21, Virtual Threads (`spring.threads.virtual.enabled=true`), Records |
-| **Backend & Persistence** | Spring Boot 4.2.0 (`spring-boot-starter-webmvc`), Spring Data JPA, Hibernate, Bean Validation, `TransactionTemplate`, PostgreSQL 17 (H2 for tests) |
+| **APIs (REST, gRPC, GraphQL, WebFlux)** | Spring MVC + **gRPC** (`account_service.proto`, `AccountGrpcServiceImpl` `:9091`), **GraphQL** (`schema.graphqls`, `AccountGraphQlController` Query/Mutation/Subscription + GraphiQL), **Spring WebFlux & `WebClient`** (`ReactiveAccountKycService` `Mono`/`Flux`/`Sinks.Many`/SSE `/reactive/stream`) |
+| **Backend & Persistence** | Spring Boot 4.2.0, Spring Data JPA, Hibernate, Bean Validation, `TransactionTemplate`, PostgreSQL 17 (H2 for tests) |
 | **Concurrency** | `ReentrantLock` (`ConcurrentHashMap` striped locks), `Semaphore(5, true)` for KYC rate control |
 | **Integration & EIP** | Apache Camel 4.24 (`direct:kycVerify`, `BaseEnterpriseRouteBuilder`, DLQ `log:poc1-kyc-dlq`) |
 | **Security & Saga** | Shared `jwt-security` (RS256 JWT + RBAC), `SagaOrchestrator` (idempotency, compensation, audit) |

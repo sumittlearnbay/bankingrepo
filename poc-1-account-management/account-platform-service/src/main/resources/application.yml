@@ -16,6 +16,12 @@ spring:
       ddl-auto: update
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:29092}
+  grpc:
+    server:
+      port: ${GRPC_PORT:9091}
+  graphql:
+    graphiql:
+      enabled: true
 
 banking:
   security:
