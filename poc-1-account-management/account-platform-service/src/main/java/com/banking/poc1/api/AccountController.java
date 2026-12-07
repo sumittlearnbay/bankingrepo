@@ -8,7 +8,9 @@ import com.banking.poc1.reactive.ReactiveAccountKycService.KycExternalCheck;
 import com.banking.poc1.service.OnboardingSagaService;
 import org.springframework.http.MediaType;
 import reactor.core.publisher.Flux;
+import com.banking.platform.resilience.BankingCircuitBreakerService.CircuitBreakerSnapshot;
 import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.platform.search.BankingElasticSearchService.SearchResponse;
 import reactor.core.publisher.Mono;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -70,6 +72,18 @@ public class AccountController {
     @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
     public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "ACC-RX-1") String accountId) {
         return reactiveKyc.executeReactiveAccountPipeline(accountId, null);
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public Mono<SearchResponse> searchAccounts(@RequestParam(defaultValue = "") String q) {
+        return reactiveKyc.searchAccounts(q, null);
+    }
+
+    @GetMapping("/circuit-breaker")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public CircuitBreakerSnapshot circuitBreaker() {
+        return reactiveKyc.circuitBreakerStatus();
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

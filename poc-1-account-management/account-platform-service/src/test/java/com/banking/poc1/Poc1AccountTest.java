@@ -196,5 +196,14 @@ class Poc1AccountTest {
 
         Publisher<BankAccountEntity> accPub = accountFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(accPub, 1).size() >= 2);
+
+        // 5. Elasticsearch index & search + Resilience4j CircuitBreaker snapshot
+        StepVerifier.create(reactiveKyc.indexAccountToElastic("ACC-FLUX-1", "C-F1", "ACTIVE", null))
+                .assertNext(doc -> assertEquals("ACC-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactiveKyc.searchAccounts("ACC-FLUX-1", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactiveKyc.circuitBreakerStatus().state());
     }
 }

@@ -15,7 +15,7 @@ flowchart LR
     GW --> P5R["POC 5 Fraud WebFlux Netty (:8088)"]
     GW --> P6["POC 6 ITSM (:8087 | gRPC :9096 | /graphql | WebFlux/WebClient)"]
     P1 & P2 & P3 & P4 & P5 & P6 --> SAGA["Shared SagaOrchestrator<br/>Idempotency + Retries + Timeouts + Compensation + Audit + DLQ"]
-    P1 & P2 & P3 & P4 & P5 & P6 --> DATA["PostgreSQL 17 · Kafka KRaft 3.9 · Redis 7 (Lettuce)"]
+    P1 & P2 & P3 & P4 & P5 & P6 --> DATA["PostgreSQL 17 · Elasticsearch 8.17 · Kafka KRaft 3.9 · Redis 7 (Lettuce)"]
     P1 & P2 & P3 & P4 & P5 & P5R & P6 --> OTEL["OpenTelemetry -> Tempo (Traces) + Prometheus (Metrics) -> Grafana 11 (:3000)"]
 ```
 
@@ -32,6 +32,8 @@ flowchart LR
 
 ## 3. Shared Platform, Lab & Deployment Tech Stack
 
+- **Shared Resilience4j Circuit Breaker & Elasticsearch (`banking-observability/` + `api-gateway/`):** [`BankingCircuitBreakerService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/resilience/BankingCircuitBreakerService.java), [`BankingElasticSearchService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/BankingElasticSearchService.java), [`ElasticBankingDocument`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/ElasticBankingDocument.java), Gateway `CircuitBreaker` filters (`poc1GatewayCb`–`poc6GatewayCb` + `/fallback/{service}`), and `/search` + `/circuit-breaker` endpoints across all 6 POCs.
+- **130 Senior / Architect Interview Guide:** [`INTERVIEW_130_SENIOR_ARCHITECT_QA.md`](INTERVIEW_130_SENIOR_ARCHITECT_QA.md) (5-step **Concept / Architecture / Implementation / Failure scenario / Trade-off** answers anchored to this suite).
 - **Shared Reactor & JPA Flux Bridge (`saga-orchestrator/`):** `FluxRepository<T, ID>`, `JpaFluxRepository<T, ID>` (wrapping `JpaRepository` on `Schedulers.boundedElastic()`), and `ReactiveOperatorsSupport` (`Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, `Publisher.subscribe` with `Subscription.request(n)` backpressure) wired across all 6 POCs (`*FluxRepository` + `/reactive/pipeline`).
 - **Java/Spring Advanced Lab (`java-spring-lab/`):** Java 17 `--release 17`, Java 21 (`SequencedCollection`, record patterns, Virtual Threads), Spring Core & all 8 Spring Templates/Clients, and **Spring Proxy vs AspectJ CTW `@Transactional`**.
 - **Shared Frontend Kit ([UI_AND_HOOKS.md](shared-platform/frontend/shared-kit/UI_AND_HOOKS.md) · [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md)):** Pure React 19 Hooks (`.js`/`.jsx`, zero TypeScript) — all 6 Zustand 5 middlewares + 16 custom hooks.

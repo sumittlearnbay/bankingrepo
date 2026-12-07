@@ -9,7 +9,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.resilience.BankingCircuitBreakerService.CircuitBreakerSnapshot;
 import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.platform.search.BankingElasticSearchService.SearchResponse;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -49,6 +51,18 @@ public class FraudController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "CASE-RX-1") String caseId) {
         return reactiveBridge.executeReactiveFraudPipeline(caseId, null);
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<SearchResponse> searchFraudCases(@RequestParam(defaultValue = "") String q) {
+        return reactiveBridge.searchFraudCases(q, null);
+    }
+
+    @GetMapping("/circuit-breaker")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public CircuitBreakerSnapshot circuitBreaker() {
+        return reactiveBridge.circuitBreakerStatus();
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

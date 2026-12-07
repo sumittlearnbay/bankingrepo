@@ -158,5 +158,13 @@ class Poc5FraudTest {
 
         Publisher<FraudCaseRecord> fraudPub = fraudFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(fraudPub, 1).size() >= 1);
+
+        StepVerifier.create(reactiveBridge.indexFraudCaseToElastic("CASE-FLUX-1", "ACC-F1", 82, "HOLD_HIGH_RISK", null))
+                .assertNext(doc -> assertEquals("CASE-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactiveBridge.searchFraudCases("HOLD_HIGH_RISK", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactiveBridge.circuitBreakerStatus().state());
     }
 }

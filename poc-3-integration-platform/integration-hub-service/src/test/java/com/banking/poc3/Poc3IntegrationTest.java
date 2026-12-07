@@ -137,5 +137,13 @@ class Poc3IntegrationTest {
 
         Publisher<IntegrationDispatchRecord> dispPub = integrationFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(dispPub, 1).size() >= 1);
+
+        StepVerifier.create(reactivePartner.indexDispatchToElastic("DISP-FLUX-1", "FEDWIRE", "JSON", null))
+                .assertNext(doc -> assertEquals("DISP-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactivePartner.searchDispatches("FEDWIRE", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactivePartner.circuitBreakerStatus().state());
     }
 }

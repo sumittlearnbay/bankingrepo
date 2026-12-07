@@ -1,5 +1,10 @@
 package com.banking.poc5.reactive.service;
 
+import com.banking.platform.resilience.BankingCircuitBreakerService;
+import com.banking.platform.resilience.BankingCircuitBreakerService.CircuitBreakerSnapshot;
+import com.banking.platform.search.BankingElasticSearchService;
+import com.banking.platform.search.BankingElasticSearchService.SearchResponse;
+import com.banking.platform.search.ElasticBankingDocument;
 import com.banking.poc5.reactive.repo.ReactiveFraudFluxRepository;
 import org.reactivestreams.Publisher;
 import org.reactivestreams.Subscriber;
@@ -19,12 +24,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class ReactiveFraudScoringService {
+
+    public static final String CB_NAME = "poc5-reactive-sanction-cb";
+    public static final String INDEX_NAME = "poc5-reactive-alerts";
 
     public record FraudEvaluationRequest(String accountId, BigDecimal amount, String countryCode) {}
     public record FraudAlertEvent(String alertId, String accountId, int riskScore, String decision, Instant timestamp) {}
@@ -43,14 +52,20 @@ public class ReactiveFraudScoringService {
     private final ReactiveStringRedisTemplate reactiveRedis;
     private final WebClient webClient;
     private final ReactiveFraudFluxRepository fluxRepository;
+    private final BankingCircuitBreakerService circuitBreakerService;
+    private final BankingElasticSearchService elasticSearchService;
 
     public ReactiveFraudScoringService(
             ReactiveStringRedisTemplate reactiveRedis,
             WebClient webClient,
-            ReactiveFraudFluxRepository fluxRepository) {
+            ReactiveFraudFluxRepository fluxRepository,
+            BankingCircuitBreakerService circuitBreakerService,
+            BankingElasticSearchService elasticSearchService) {
         this.reactiveRedis = reactiveRedis;
         this.webClient = webClient;
         this.fluxRepository = fluxRepository;
+        this.circuitBreakerService = circuitBreakerService;
+        this.elasticSearchService = elasticSearchService;
     }
 
     public Mono<FraudAlertEvent> evaluateTransaction(FraudEvaluationRequest request) {
@@ -76,13 +91,14 @@ public class ReactiveFraudScoringService {
                 ? WebClient.builder().exchangeFunction(customExchange).build()
                 : this.webClient;
 
-        Mono<Integer> sanctionWebClientRisk = sanctionClient.get()
+        Mono<Integer> sanctionCall = sanctionClient.get()
                 .uri("http://localhost:8086/api/v1/sanctions/{accountId}", request.accountId())
                 .retrieve()
                 .bodyToMono(String.class)
                 .timeout(Duration.ofMillis(100))
-                .map(body -> body.contains("WATCHLIST") ? 25 : 0)
-                .onErrorReturn(0);
+                .map(body -> body.contains("WATCHLIST") ? 25 : 0);
+
+        Mono<Integer> sanctionWebClientRisk = circuitBreakerService.executeProtected(CB_NAME, sanctionCall, ex -> Mono.just(0));
 
         return Mono.zip(amountRisk, geoRisk, redisVelocityRisk, sanctionWebClientRisk)
                 .flatMap(tuple -> {
@@ -96,8 +112,22 @@ public class ReactiveFraudScoringService {
                             Instant.now()
                     );
                     alertSink.tryEmitNext(event);
-                    return fluxRepository.saveMono(event);
+                    var doc = new ElasticBankingDocument(
+                            event.alertId(), "POC5-REACTIVE", "FRAUD_ALERT",
+                            "Alert " + event.alertId() + " (" + event.accountId() + ")",
+                            "Netty WebFlux score=" + score + " decision=" + decision,
+                            decision, event.timestamp(), Map.of("riskScore", score));
+                    return elasticSearchService.indexDocument(INDEX_NAME, doc, null)
+                            .then(fluxRepository.saveMono(event));
                 });
+    }
+
+    public Mono<SearchResponse> searchAlerts(String query) {
+        return elasticSearchService.search(INDEX_NAME, query, null);
+    }
+
+    public CircuitBreakerSnapshot circuitBreakerStatus() {
+        return circuitBreakerService.snapshot(CB_NAME);
     }
 
     public Mono<ReactiveFraudPipelineReport> executeReactiveOperatorsPipeline(String accountId) {

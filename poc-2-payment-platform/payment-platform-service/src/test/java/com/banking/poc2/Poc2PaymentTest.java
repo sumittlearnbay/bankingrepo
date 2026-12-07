@@ -176,5 +176,13 @@ class Poc2PaymentTest {
 
         Publisher<PaymentOrder> payPub = paymentFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(payPub, 1).size() >= 1);
+
+        StepVerifier.create(reactivePaymentService.indexPaymentToElastic("PAY-FLUX-1", "W-GRPC-A", "SETTLED", null))
+                .assertNext(doc -> assertEquals("PAY-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactivePaymentService.searchPayments("PAY-FLUX-1", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactivePaymentService.circuitBreakerStatus().state());
     }
 }

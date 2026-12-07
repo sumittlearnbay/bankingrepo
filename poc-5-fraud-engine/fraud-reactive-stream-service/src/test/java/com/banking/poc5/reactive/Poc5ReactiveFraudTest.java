@@ -89,5 +89,10 @@ class Poc5ReactiveFraudTest {
                     assertEquals(60, rep.reducedRisk());
                     assertEquals(rep.concatStages(), rep.subscribedFromPublisher());
                 }).verifyComplete();
+
+        StepVerifier.create(scoringService.searchAlerts("ACC-WATCH"))
+                .assertNext(sr -> org.junit.jupiter.api.Assertions.assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        org.junit.jupiter.api.Assertions.assertNotNull(scoringService.circuitBreakerStatus().state());
     }
 }

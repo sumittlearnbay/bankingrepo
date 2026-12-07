@@ -7,6 +7,8 @@ services:
 
   poc1-account:
     restart: unless-stopped
+    environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
     depends_on:
       postgres:
         condition: service_healthy
@@ -16,6 +18,7 @@ services:
   poc2-payment:
     restart: unless-stopped
     environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       BANKING_POC2_FX_RISK_BASE_URL: http://poc5-fraud-reactive:8088
     depends_on:
       postgres:
@@ -26,6 +29,7 @@ services:
   poc3-integration:
     restart: unless-stopped
     environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc3_integration
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking_dev_password
@@ -37,6 +41,7 @@ services:
   poc4-settlement:
     restart: unless-stopped
     environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc4_settlement
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking_dev_password
@@ -48,6 +53,7 @@ services:
   poc5-fraud:
     restart: unless-stopped
     environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc5_fraud
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking_dev_password
@@ -60,12 +66,15 @@ services:
 
   poc5-fraud-reactive:
     restart: unless-stopped
+    environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
     depends_on:
       - redis
 
   poc6-itsm:
     restart: unless-stopped
     environment:
+      BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/poc6_itsm
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking_dev_password

@@ -38,3 +38,5 @@ sequenceDiagram
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
 
 - **Reactor & Flux Repository Layer:** Uses `IncidentFluxRepository` (`JpaFluxRepository` / `FluxRepository`) and exposes `/api/v1/incidents/reactive/pipeline` covering `Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, and `Publisher.subscribe(Subscriber)` backpressure.
+
+- **Circuit Breaker & Elasticsearch:** Downstream `WebClient` & indexing run inside Resilience4j Circuit Breaker `poc6-pagerduty-cb` (`GET/POST /api/v1/incidents/circuit-breaker`), indexing [`ElasticBankingDocument`](../shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/ElasticBankingDocument.java) into `poc6-incidents` with `multi_match` full-text search at `GET /api/v1/incidents/search?q=...` and local mirror fallback when ES is offline.

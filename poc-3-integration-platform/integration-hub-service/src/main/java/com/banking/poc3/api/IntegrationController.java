@@ -9,7 +9,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.resilience.BankingCircuitBreakerService.CircuitBreakerSnapshot;
 import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.platform.search.BankingElasticSearchService.SearchResponse;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -44,6 +46,18 @@ public class IntegrationController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "DISP-RX-1") String dispatchId) {
         return reactivePartner.executeReactiveIntegrationPipeline(dispatchId, null);
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<SearchResponse> searchDispatches(@RequestParam(defaultValue = "") String q) {
+        return reactivePartner.searchDispatches(q, null);
+    }
+
+    @GetMapping("/circuit-breaker")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public CircuitBreakerSnapshot circuitBreaker() {
+        return reactivePartner.circuitBreakerStatus();
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

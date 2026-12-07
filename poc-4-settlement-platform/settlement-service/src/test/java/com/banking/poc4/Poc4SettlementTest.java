@@ -155,5 +155,13 @@ class Poc4SettlementTest {
         Publisher<SettlementRecord> setPub = settlementFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(setPub, 1).size() >= 1);
         StepVerifier.create(settlementFluxRepo.deleteByIdMono("SET-FLUX-1")).verifyComplete();
+
+        StepVerifier.create(reactiveNotifier.indexSettlementToElastic("SET-FLUX-1", new BigDecimal("600.00"), "SETTLED", null))
+                .assertNext(doc -> assertEquals("SET-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactiveNotifier.searchSettlements("SET-FLUX-1", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactiveNotifier.circuitBreakerStatus().state());
     }
 }

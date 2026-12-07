@@ -11,7 +11,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import com.banking.platform.resilience.BankingCircuitBreakerService.CircuitBreakerSnapshot;
 import com.banking.platform.saga.ReactiveOperatorsSupport.ReactivePipelineResult;
+import com.banking.platform.search.BankingElasticSearchService.SearchResponse;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -59,6 +61,18 @@ public class ItsmController {
     @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
     public Mono<ReactivePipelineResult> reactivePipeline(@RequestParam(defaultValue = "INC-RX-1") String incidentId) {
         return reactiveNotifier.executeReactiveItsmPipeline(incidentId, null);
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public Mono<SearchResponse> searchIncidents(@RequestParam(defaultValue = "") String q) {
+        return reactiveNotifier.searchIncidents(q, null);
+    }
+
+    @GetMapping("/circuit-breaker")
+    @PreAuthorize("hasAnyRole('OPERATOR','ADMIN')")
+    public CircuitBreakerSnapshot circuitBreaker() {
+        return reactiveNotifier.circuitBreakerStatus();
     }
 
     @GetMapping(value = "/reactive/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

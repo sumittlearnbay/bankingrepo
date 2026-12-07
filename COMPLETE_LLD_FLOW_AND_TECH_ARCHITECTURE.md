@@ -123,6 +123,24 @@ Every business POC (`poc-1` .. `poc-6`) implements **all four reactive & RPC par
 | **POC 5** | `FraudGrpcServiceImpl` (`:9095`, `fraud_service.proto`: `EvaluateFraud`, `StreamFraudAlerts`) | `FraudGraphQlController` (`fraudStatus`, `reviewTransaction`, `fraudAlertEvents`) | `ReactiveFraudBridgeService` (`:8086`) + Netty `ReactiveFraudScoringService` (`:8088` `Mono.zip` + `WebClient`) |
 | **POC 6** | `ItsmGrpcServiceImpl` (`:9096`, `itsm_service.proto`: `TriggerIncident`, `StreamIncidents`) | `ItsmGraphQlController` (`incidents`, `incidentById`, `handleAlert`, `incidentEvents`) | `ReactiveItsmNotifierService` (`WebClient` PagerDuty dispatch + `Sinks.Many` `/reactive/stream`) |
 
+### 3.4 Shared Resilience4j Circuit Breaker & Elasticsearch Matrix Across All 6 POCs + Gateway
+
+| Component / POC | Resilience4j Circuit Breaker ID | Elasticsearch Index (`ElasticBankingDocument`) | Controller / Gateway Endpoints |
+|---|---|---|---|
+| **API Gateway (`:8080`)** | `poc1GatewayCb` .. `poc6GatewayCb`, `poc5ReactiveGatewayCb` | — (Routes + Edge Shield) | Gateway `CircuitBreaker` filter -> `forward:/fallback/{service}` (`503`) |
+| **POC 1 (`:8081`)** | `poc1-kyc-webclient` + `elasticsearch-poc1-accounts` | `poc1-accounts` | `GET /api/v1/onboarding/search?q=`, `GET/POST /api/v1/onboarding/circuit-breaker` |
+| **POC 2 (`:8082`)** | `poc2-fraud-precheck-cb` + `elasticsearch-poc2-payments` | `poc2-payments` | `GET /api/v1/payments/search?q=`, `GET/POST /api/v1/payments/circuit-breaker` |
+| **POC 3 (`:8083`)** | `poc3-partner-cb` + `elasticsearch-poc3-dispatches` | `poc3-dispatches` | `GET /api/v1/integration/search?q=`, `GET/POST /api/v1/integration/circuit-breaker` |
+| **POC 4 (`:8084`)** | `poc4-clearing-cb` + `elasticsearch-poc4-settlements` | `poc4-settlements` | `GET /api/v1/settlements/search?q=`, `GET/POST /api/v1/settlements/circuit-breaker` |
+| **POC 5 (`:8086`)** | `poc5-fraud-reactive-cb` + `elasticsearch-poc5-fraud-cases` | `poc5-fraud-cases` | `GET /api/v1/fraud/search?q=`, `GET/POST /api/v1/fraud/circuit-breaker` |
+| **POC 5 Reactive (`:8088`)** | `poc5-reactive-sanction-cb` + `elasticsearch-poc5-reactive-alerts` | `poc5-reactive-alerts` | `GET /api/v1/fraud/reactive/search?q=`, `GET/POST /api/v1/fraud/reactive/circuit-breaker` |
+| **POC 6 (`:8087`)** | `poc6-pagerduty-cb` + `elasticsearch-poc6-incidents` | `poc6-incidents` | `GET /api/v1/incidents/search?q=`, `GET/POST /api/v1/incidents/circuit-breaker` |
+
+- **Why Both?**
+  - [`BankingCircuitBreakerService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/resilience/BankingCircuitBreakerService.java) wraps Reactor `Mono` streams via `CircuitBreakerOperator.of(cb)` and binds `TaggedCircuitBreakerMetrics` to Micrometer/Prometheus so downstream timeouts transition `CLOSED -> OPEN -> HALF_OPEN` automatically and return graceful fallbacks instead of cascading thread starvation.
+  - [`BankingElasticSearchService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/BankingElasticSearchService.java) executes reactive `PUT /{index}/_doc/{id}` indexing and `POST /{index}/_search` (`multi_match` DSL across `title`, `content`, `entityType`, `status`, `attributes`) inside a Resilience4j Circuit Breaker, transparently falling back to an in-memory `ConcurrentHashMap` search mirror if Elasticsearch (`docker-compose.yml` `:9200`) is offline.
+  - **Senior/Architect Interview Guide:** See **[INTERVIEW_130_SENIOR_ARCHITECT_QA.md](INTERVIEW_130_SENIOR_ARCHITECT_QA.md)** for all 130 scenario/React/Java questions mapped to exact classes and trade-offs across this repository.
+
 - **Why Multi-Protocol in Every POC?**
   - **gRPC (Protobuf + HTTP/2):** Binary, schema-locked, low-latency inter-microservice RPC and server streaming (`StreamObserver<T>`) verified via `InProcessServerBuilder` / `InProcessChannelBuilder`.
   - **GraphQL (`spring-boot-starter-graphql`):** Strongly typed schema (`schema.graphqls`), exact field selection (`@QueryMapping`/`@MutationMapping`), and real-time push `@SubscriptionMapping` returning Reactor `Flux` verified via `ExecutionGraphQlServiceTester`.

@@ -34,3 +34,5 @@ flowchart LR
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
 
 - **Reactor & Flux Repository Layer:** Uses `FraudFluxRepository & ReactiveFraudFluxRepository` (`JpaFluxRepository` / `FluxRepository`) and exposes `/api/v1/fraud/reactive/pipeline` covering `Mono.zip`, `Mono.when`, `Mono.firstWithValue`, `Flux.concat`, `Flux.merge`, `Flux.zip`, `flatMapMany`, `buffer`, `reduce`, and `Publisher.subscribe(Subscriber)` backpressure.
+
+- **Circuit Breaker & Elasticsearch:** Downstream `WebClient` & indexing run inside Resilience4j Circuit Breaker `poc5-fraud-reactive-cb` / `poc5-reactive-sanction-cb` (`GET/POST /api/v1/fraud` & `/api/v1/fraud/reactive/circuit-breaker`), indexing [`ElasticBankingDocument`](../shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/ElasticBankingDocument.java) into `poc5-fraud-cases` / `poc5-reactive-alerts` with `multi_match` full-text search at `GET /api/v1/fraud` & `/api/v1/fraud/reactive/search?q=...` and local mirror fallback when ES is offline.

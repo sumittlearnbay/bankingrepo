@@ -132,5 +132,13 @@ class Poc6ItsmTest {
 
         Publisher<IncidentTicket> incPub = incidentFluxRepo.findAllFlux();
         assertTrue(ReactiveOperatorsSupport.subscribeWithBackpressure(incPub, 1).size() >= 1);
+
+        StepVerifier.create(reactiveNotifier.indexIncidentToElastic("INC-FLUX-1", "P1_CRITICAL", "OPEN", null))
+                .assertNext(doc -> assertEquals("INC-FLUX-1", doc.id()))
+                .verifyComplete();
+        StepVerifier.create(reactiveNotifier.searchIncidents("P1_CRITICAL", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+        assertNotNull(reactiveNotifier.circuitBreakerStatus().state());
     }
 }
