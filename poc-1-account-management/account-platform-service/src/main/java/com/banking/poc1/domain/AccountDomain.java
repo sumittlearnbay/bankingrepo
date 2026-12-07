@@ -50,6 +50,8 @@ public final class AccountDomain {
         private BigDecimal balance;
         @Enumerated(EnumType.STRING)
         private AccountStatus status;
+        @Version
+        private Long version;
 
         public BankAccountEntity() {}
         public BankAccountEntity(String accountId, String customerId, String currency, BigDecimal balance) {
@@ -66,6 +68,7 @@ public final class AccountDomain {
         public void setBalance(BigDecimal balance) { this.balance = balance; }
         public AccountStatus getStatus() { return status; }
         public void setStatus(AccountStatus status) { this.status = status; }
+        public Long getVersion() { return version; }
     }
 
     public interface CustomerRepository extends JpaRepository<CustomerEntity, String> {

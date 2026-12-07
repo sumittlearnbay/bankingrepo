@@ -31,7 +31,7 @@ sequenceDiagram
 | Layer | Technologies Implemented |
 |---|---|
 | **APIs (REST, gRPC, GraphQL, WebFlux)** | Spring MVC + **gRPC** (`payment_service.proto`, `PaymentGrpcServiceImpl` `:9092`), **GraphQL** (`schema.graphqls`, `PaymentGraphQlController` Query/Mutation/Subscription), **Spring WebFlux & `WebClient`** (`Mono`, `Flux`, `Sinks.Many`, `Retry.backoff`, `onErrorReturn`, SSE `/reactive/stream`) |
-| **Backend & Persistence** | Java 21 Virtual Threads, Spring Boot 4.2.0 + Data JPA + Validation, PostgreSQL 17, Transactional Outbox (`PaymentOutboxEvent` + `relayPendingOutbox()`) |
+| **Backend & Persistence** | Java 21 Virtual Threads, Spring Boot 4.2.0 + Data JPA (`WalletAccount.@Version` + `Pageable` `/payments/page`) + Validation + RFC 9457 `ProblemDetail`, PostgreSQL 17, Transactional Outbox (`PaymentOutboxEvent` + `relayPendingOutbox()`) |
 | **Concurrency & Locking** | Per-wallet `ReentrantLock` preventing concurrent double-spend / negative balances |
 | **Security & Saga** | RS256 JWT + `@PreAuthorize`, `SagaOrchestrator` with 4-stage reverse compensation |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useCallback`, `useEffect`), `EventSource` SSE, Vite 6 |

@@ -18,6 +18,8 @@ public final class SettlementDomain {
         private BigDecimal amount;
         @Enumerated(EnumType.STRING)
         private SettlementState state;
+        @Version
+        private Long version;
 
         public SettlementRecord() {}
         public SettlementRecord(String settlementId, BigDecimal amount, SettlementState state) {
@@ -29,6 +31,7 @@ public final class SettlementDomain {
         public BigDecimal getAmount() { return amount; }
         public SettlementState getState() { return state; }
         public void setState(SettlementState state) { this.state = state; }
+        public Long getVersion() { return version; }
     }
 
     @Entity @Table(name = "poc4_ledger")

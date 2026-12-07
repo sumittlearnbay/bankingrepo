@@ -24,6 +24,8 @@ public final class ItsmDomain {
         private String assignedTeam;
         private String serviceNowSysId;
         private Instant createdAt;
+        @Version
+        private Long version;
 
         public IncidentTicket() {}
         public IncidentTicket(String incidentId, String alertFingerprint, String signalType, Severity severity) {
@@ -36,6 +38,7 @@ public final class ItsmDomain {
         }
         public String getIncidentId() { return incidentId; }
         public Severity getSeverity() { return severity; }
+        public Long getVersion() { return version; }
         public IncidentStatus getStatus() { return status; }
         public void setStatus(IncidentStatus status) { this.status = status; }
         public String getAssignedTeam() { return assignedTeam; }

@@ -37,7 +37,7 @@ sequenceDiagram
 |---|---|
 | **Language & Runtime** | Java 21, Virtual Threads (`spring.threads.virtual.enabled=true`), Records |
 | **APIs (REST, gRPC, GraphQL, WebFlux)** | Spring MVC + **gRPC** (`account_service.proto`, `AccountGrpcServiceImpl` `:9091`), **GraphQL** (`schema.graphqls`, `AccountGraphQlController` Query/Mutation/Subscription + GraphiQL), **Spring WebFlux & `WebClient`** (`ReactiveAccountKycService` `Mono`/`Flux`/`Sinks.Many`/SSE `/reactive/stream`) |
-| **Backend & Persistence** | Spring Boot 4.2.0, Spring Data JPA, Hibernate, Bean Validation, `TransactionTemplate`, PostgreSQL 17 (H2 for tests) |
+| **Backend & Persistence** | Spring Boot 4.2.0, Spring Data JPA (`@Version` optimistic locking + `Pageable` `/accounts/page`), Hibernate, Bean Validation + RFC 9457 `ProblemDetail`, Multipart KYC magic-byte upload (`/kyc-documents`), `TransactionTemplate`, PostgreSQL 17 (H2 for tests) |
 | **Concurrency** | `ReentrantLock` (`ConcurrentHashMap` striped locks), `Semaphore(5, true)` for KYC rate control |
 | **Integration & EIP** | Apache Camel 4.24 (`direct:kycVerify`, `BaseEnterpriseRouteBuilder`, DLQ `log:poc1-kyc-dlq`) |
 | **Security & Saga** | Shared `jwt-security` (RS256 JWT + RBAC), `SagaOrchestrator` (idempotency, compensation, audit) |

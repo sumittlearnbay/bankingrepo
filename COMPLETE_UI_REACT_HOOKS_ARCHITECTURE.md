@@ -79,8 +79,10 @@ classDiagram
         +useAuth()
         +useJwt()
         +useOAuth2()
+        +refreshAccessTokenSingleFlight(fn)
+        +sanitizeSafeUrl(url)
         +useAxiosInterceptor()
-        +useApi(url)
+        +useApi(url) [AbortController]
         +useWebSocket(wsUrl)
         +useKafkaEvents(topic, wsUrl)
         +useAccount(id) / useTransaction(id)
@@ -89,14 +91,16 @@ classDiagram
         +useBankingThemeStyle(css)
     }
     class BankingShell_jsx {
-        +BankingShell(pocTitle, pocNumber, children)
+        +BankingErrorBoundary
+        +LazySagaTimeline (React.lazy + Suspense)
+        +BankingShell(pocTitle, pocNumber, docsUrl, children)
     }
     BankingShell_jsx --> hooks_js
     BankingShell_jsx --> stores_js
     hooks_js --> stores_js
 ```
 
-- **Why Shared Kit:** Eliminates duplicated auth, Axios Bearer token injection, OIDC PKCE redirects, Saga timeline UI, and Zustand store boilerplate across all 6 POC UIs.
+- **Why Shared Kit:** Eliminates duplicated auth, single-flight 401 token refresh (`refreshAccessTokenSingleFlight`), `AbortController` cleanup in `useApi`, URL scheme XSS filtering (`sanitizeSafeUrl`), `<BankingErrorBoundary>` + `React.lazy`/`<Suspense>` isolation, OIDC PKCE redirects, and Zustand store boilerplate across all 6 POC UIs.
 
 ---
 

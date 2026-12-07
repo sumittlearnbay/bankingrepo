@@ -1,6 +1,7 @@
 package com.banking.poc5.domain;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.Version;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,8 @@ public final class FraudDomain {
         private int riskScore;
         private String decision;
         private Instant evaluatedAt;
+        @Version
+        private Long version;
 
         public FraudCaseRecord() {}
 

@@ -19,12 +19,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.graphql.ExecutionGraphQlService;
 import org.springframework.graphql.test.tester.ExecutionGraphQlServiceTester;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -38,6 +41,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:poc2db;DB_CLOSE_DELAY=-1",
@@ -47,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.grpc.server.port=0"
 })
+@AutoConfigureMockMvc
 class Poc2PaymentTest {
 
     @TestConfiguration
@@ -64,6 +72,7 @@ class Poc2PaymentTest {
     @Autowired private PaymentFluxRepository paymentFluxRepo;
     @Autowired private PaymentGrpcServiceImpl grpcService;
     @Autowired private ExecutionGraphQlService graphQlService;
+    @Autowired private MockMvc mockMvc;
 
     @Test
     void verifiesIdempotencyConcurrentDebitsLedgerCompensationAndOutboxRecovery() throws InterruptedException {
@@ -184,5 +193,25 @@ class Poc2PaymentTest {
                 .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
                 .verifyComplete();
         assertNotNull(reactivePaymentService.circuitBreakerStatus().state());
+    }
+
+    @Test
+    void verifiesPaginationAndWalletVersionIncrement() throws Exception {
+        walletRepo.save(new WalletAccount("W-PAGE-A", new BigDecimal("400.00")));
+        walletRepo.save(new WalletAccount("W-PAGE-B", new BigDecimal("100.00")));
+        Long initialVer = walletRepo.findById("W-PAGE-A").orElseThrow().getVersion();
+
+        SagaInstance res = paymentService.executePayment("pay-page-1", "W-PAGE-A", "W-PAGE-B", new BigDecimal("50.00"), false);
+        assertEquals(SagaStatus.COMPLETED, res.getStatus());
+        Long updatedVer = walletRepo.findById("W-PAGE-A").orElseThrow().getVersion();
+        assertNotNull(updatedVer);
+        assertTrue(updatedVer > (initialVer != null ? initialVer : 0L));
+
+        mockMvc.perform(get("/api/v1/payments/page?page=0&size=5")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.totalElements").isNumber());
     }
 }

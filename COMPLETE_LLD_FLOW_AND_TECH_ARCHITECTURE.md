@@ -57,6 +57,7 @@ Every JDK concurrency, `Future`/`CompletableFuture`, and Java 17/21 language API
 | **`Semaphore`** | `new Semaphore(5, true)`, `semaphore.acquire()`, `semaphore.release()` | `poc-1/.../KycCamelRoutes.java`, `ConcurrencyPrimitivesLab.ScarceConnectionPoolGate` | Bounds concurrent access to scarce external KYC API / DB connection pools (rate/capacity protection — unlike `ReentrantLock`, allows `N` permits). |
 | **Atomic & Concurrent Collections** | `AtomicInteger.incrementAndGet()`, `.accumulateAndGet(v, Math::max)`, `AtomicLong.addAndGet()`, `ConcurrentHashMap` | `ConcurrencyPrimitivesLab`, `FraudReviewSagaService`, `SagaOrchestrator`, `CopyOnWriteArrayList` in POC 3 | Lock-free counters and thread-safe Saga registries / audit collections with minimal contention. |
 | **Java 21 `SequencedCollection` / `SequencedMap`** | `.getFirst()`, `.getLast()`, `.reversed()`, `.putFirst()`, `.putLast()` | `Java21LanguageLab.java`, `Poc6ItsmTest.java` | Deterministic ordered checkpoint & audit log traversal without fragile `list.get(list.size() - 1)` indexing. |
+| **Java 21 `ScopedValue` & `StructuredTaskScope`** | `ScopedValue.where(TENANT_CONTEXT, id).call(...)`, `new StructuredTaskScope.ShutdownOnFailure()`, `scope.fork()`, `scope.join().throwIfFailed()` | `java-spring-lab/java21-concurrency/.../Java21LanguageLab.java` (`evaluateWithStructuredConcurrency`) | Propagates immutable tenant/trace context safely to forked virtual-thread subtasks without `ThreadLocal` leaks and cancels siblings automatically on first failure (`--enable-preview`). |
 | **Java 17/21 `sealed`, `record`, Pattern `switch`** | `sealed interface ... permits ...`, compact `record` validation, `instanceof Type v`, `switch (event) { case Rec(var a, var b) when ... -> ... }` | `BankingDomain17.java`, `Java21LanguageLab.java`, `SagaModels.java`, all Controller DTOs | Exhaustive compile-time domain modeling, immutable DTOs, and guarded pattern matching with zero boilerplate. |
 | **Java 17 Streams, `Optional`, Text Blocks** | `Collectors.teeing(...)`, `.stream().filter().toList()`, `Optional.ofNullable().filter().map()`, Java 17 triple-quoted text blocks `.formatted(...)` | `BankingDomain17.java`, `SettlementSagaService.runFinancialReconciliation()` | Single-pass aggregation (`teeing`), null-safe balance queries, and readable JSON/SQL payload templates. |
 | **Lettuce `CompletionStage` (JDK Future bridge)** | `async().get(key)` returning `CompletionStage<String>` | `shared-platform/messaging/kafka-common/.../LettuceOperationsFacade.java` | Bridges Redis async I/O cleanly to Java `CompletableFuture` pipelines alongside sync and Reactor `Mono`/`Flux` APIs. |
@@ -203,6 +204,7 @@ classDiagram
         +String accountId
         +BigDecimal balance
         +AccountStatus status
+        +Long version (@Version)
     }
     AccountController --> OnboardingSagaService
     OnboardingSagaService --> KycCamelRoutes : ProducerTemplate
@@ -496,8 +498,8 @@ classDiagram
 
 - **Shared Package (`shared-platform/frontend/shared-kit/`):**
   - [stores.js](shared-platform/frontend/shared-kit/src/stores.js): Exercises all 6 Zustand 5 middlewares — `useAuthStore` (`persist` + `devtools` + `subscribeWithSelector`), `useSagaStore` (`immer` + `devtools` + `combine`), and `useAuditEventStore` (`redux` + `devtools`).
-  - [hooks.js](shared-platform/frontend/shared-kit/src/hooks.js): Provides 16 reusable hooks (`useAuth`, `useJwt`, `useOAuth2`, `useAxiosInterceptor`, `useApi`, `useWebSocket`, `useKafkaEvents`, `useAccount`, `useTransaction`, `useSagaStatus`, `useIncident`, `useFraudAlerts`, `useDebounce`, `usePagination`, `usePermissions`, `useBankingThemeStyle`) built on `useState`, `useEffect`, `useContext`, `useCallback`, `useMemo`, `useRef`, `useDebugValue`, `useInsertionEffect`.
-  - [BankingShell.jsx](shared-platform/frontend/shared-kit/src/BankingShell.jsx): Common header/auth/Saga timeline layout using `useId`.
+  - [hooks.js](shared-platform/frontend/shared-kit/src/hooks.js): Provides 16 reusable hooks plus `refreshAccessTokenSingleFlight` (401 single-flight retry inside `useAxiosInterceptor`), `AbortController` request cancellation in `useApi`, and `sanitizeSafeUrl` URL XSS guard.
+  - [BankingShell.jsx](shared-platform/frontend/shared-kit/src/BankingShell.jsx): Common header/auth layout with `BankingErrorBoundary`, `React.lazy` + `<Suspense>` `LazySagaTimeline`, `sanitizeSafeUrl` doc links, and `useId`.
 - **POC 1–6 Frontends (`poc-*/frontend/src/App.jsx` & `main.jsx`):** Pure `.jsx` with Vite 6 (`esbuild: { jsx: 'automatic' }`) covering `useActionState`, `useOptimistic`, `useTransition`, `useDeferredValue`, `useSyncExternalStore`, `useImperativeHandle`, `useLayoutEffect`, `useReducer`, `useEffectEvent`, and live `EventSource` SSE streams.
 
 ---

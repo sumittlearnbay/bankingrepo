@@ -8,11 +8,11 @@ Pure JavaScript / JSX workspace (`zero TypeScript`) consumed by all 6 POC UIs (`
   - `useAuthStore`: `devtools` + `subscribeWithSelector` + `persist` (`banking-auth-storage`)
   - `useSagaStore`: `devtools` + `immer` + `combine` (`upsertSaga`, `appendStep`)
   - `useAuditEventStore`: `devtools` + `redux` (`AUDIT_APPEND`, `AUDIT_CLEAR`)
-- [`src/hooks.js`](src/hooks.js) — 16 reusable hooks + `BankingAuthContext`:
-  - Auth/Security: `useAuth` (`useDebugValue`), `useJwt` (`useMemo`), `useOAuth2` (`useContext`, `useCallback`), `usePermissions` (`useMemo`)
-  - Networking/Streams: `useAxiosInterceptor` (`useMemo`, `useEffect` Bearer injector), `useApi` (`useState`, `useCallback`), `useWebSocket` (`useRef`, `useState`, `useEffect`), `useKafkaEvents` (`useDebugValue`)
+- [`src/hooks.js`](src/hooks.js) — 16 reusable hooks + `BankingAuthContext` + security/concurrency helpers:
+  - Auth/Security: `useAuth` (`useDebugValue`), `useJwt` (`useMemo`), `useOAuth2` (`useContext`, `useCallback`), `usePermissions` (`useMemo`), `refreshAccessTokenSingleFlight` (401 single-flight token refresh mutex), `sanitizeSafeUrl` (URL scheme XSS whitelist blocking `javascript:`/`data:`)
+  - Networking/Streams: `useAxiosInterceptor` (`useMemo`, `useEffect` Bearer injector + automatic 401 single-flight retry), `useApi` (`useState`, `useCallback`, `useRef` + `AbortController` automatic cancellation & `axios.isCancel` filtering), `useWebSocket` (`useRef`, `useState`, `useEffect`), `useKafkaEvents` (`useDebugValue`)
   - Domain & Utility: `useAccount`, `useTransaction`, `useSagaStatus`, `useIncident`, `useFraudAlerts`, `useDebounce`, `usePagination`, `useBankingThemeStyle` (`useInsertionEffect`)
-- [`src/BankingShell.jsx`](src/BankingShell.jsx) — Shared POC layout header, Keycloak demo login/logout, and live `useSagaStore` execution timeline (`useId`, `useBankingThemeStyle`).
+- [`src/BankingShell.jsx`](src/BankingShell.jsx) — Shared POC layout header, Keycloak demo login/logout, `BankingErrorBoundary` (`getDerivedStateFromError`/`componentDidCatch` + retry recovery), `React.lazy` + `<Suspense>` `LazySagaTimeline`, `sanitizeSafeUrl` external doc link protection, and `useId` / `useBankingThemeStyle`.
 
 ## 2. Check Command
 ```powershell

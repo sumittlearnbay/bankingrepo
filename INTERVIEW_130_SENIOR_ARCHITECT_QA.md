@@ -36,21 +36,21 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 4. A React application receives HTTP 401 after an access token expires. Explain how you would implement access-token renewal without causing multiple simultaneous refresh requests.
 1. **Concept:** Use a single-flight refresh mutex (`refreshPromise` singleton) inside the shared HTTP client so N concurrent `401` calls await one refresh request and replay cleanly with the new token.
 2. **Architecture:** `apiClient` intercepts `401` -> acquires `inFlightRefresh` promise -> refreshes token once at Keycloak/BFF -> notifies queued callers to replay -> updates `AuthContext` or redirects on refresh expiry.
-3. **Implementation:** Implement `let refreshPromise = null` inside [`apiClient.js`](shared-platform/frontend/shared-kit/src/hooks.js) response handler, clearing `refreshPromise = null` in `.finally()`.
+3. **Implementation:** Implemented via `refreshAccessTokenSingleFlight(refreshFn)` + 401 response interceptor in [`shared-kit/src/hooks.js`](shared-platform/frontend/shared-kit/src/hooks.js), clearing `inFlightRefreshPromise = null` in `.finally()`.
 4. **Failure scenario:** Without single-flight locking, 5 concurrent dashboard calls receiving `401` send 5 parallel refresh calls; with refresh-token rotation enabled, calls #2–#5 trigger reuse detection and revoke the user's entire session.
 5. **Trade-off:** In-memory mutex resolves single-tab bursts effortlessly vs. `navigator.locks` Web Locks API required if multi-tab coordination is also needed.
 
 #### 5. Your Spring Boot API returns 10,000 customer records. React takes several seconds to render the page. How would you optimize the complete request-response flow?
 1. **Concept:** Eliminate full-table transfers via server-side keyset/pageable queries, lightweight Java `record` projections, Elasticsearch full-text search, gzip/HTTP2, and UI row virtualization.
 2. **Architecture:** React virtual table -> Gateway -> Spring Data `Pageable` / keyset SQL or `BankingElasticSearchService` -> returns 25–50 visible rows -> React virtualizer mounts only visible DOM nodes.
-3. **Implementation:** Use DTO projections + [`BankingElasticSearchService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/BankingElasticSearchService.java) for instant indexed filtering instead of loading 10k Hibernate entities into heap/DOM.
+3. **Implementation:** Use `Pageable` endpoints (`GET /api/v1/onboarding/accounts/page` in [`AccountController`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/api/AccountController.java), `/api/v1/payments/page` in [`PaymentController`](poc-2-payment-platform/payment-platform-service/src/main/java/com/banking/poc2/api/PaymentController.java)) + [`BankingElasticSearchService`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/search/BankingElasticSearchService.java) instead of loading 10k entities into heap/DOM.
 4. **Failure scenario:** Serializing 10,000 JPA entities triggers N+1 lazy queries, excessive Jackson allocation/GC spikes, and browser main-thread layout thrashing.
 5. **Trade-off:** Server-side cursor pagination + ES index scales cleanly to millions of rows vs. client-side filtering/sorting, trading arbitrary jump-to-page-500 ergonomics.
 
 #### 6. A customer updates their profile in React, but another user has already modified the same record. How would you implement optimistic locking using Spring Boot and JPA?
 1. **Concept:** Track row concurrency via JPA `@Version` mapped to HTTP `ETag` / `If-Match` (or DTO `version` field), failing concurrent stale overwrites with `409 Conflict` / `412`.
 2. **Architecture:** GET sends `version` -> React keeps `version` in form state -> PUT submits `version` -> Hibernate executes `UPDATE ... WHERE id=? AND version=?` -> 0 modified rows throws `ObjectOptimisticLockingFailureException`.
-3. **Implementation:** Place `@Version` on mutable JPA entities (`AccountDomain` in [`poc-1`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/domain/AccountDomain.java)), map `ObjectOptimisticLockingFailureException` in `@RestControllerAdvice` -> HTTP `409` prompting React diff/reload.
+3. **Implementation:** `@Version` is on mutable entities across all 6 POCs (e.g., `BankAccountEntity` in [`AccountDomain`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/domain/AccountDomain.java), `WalletAccount` in [`PaymentDomain`](poc-2-payment-platform/payment-platform-service/src/main/java/com/banking/poc2/domain/PaymentDomain.java)); `PUT /accounts/{id}/versioned` + [`BankingGlobalExceptionAutoConfiguration`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/observability/BankingGlobalExceptionAutoConfiguration.java) returns HTTP `409 Conflict` with `traceId`.
 4. **Failure scenario:** Fetching fresh entity from DB inside PUT and blindly copying fields without setting the client's `version` defeats `@Version` checking completely (silent last-write-wins overwrite).
 5. **Trade-off:** Optimistic locking avoids holding long DB locks across human think-time vs. pessimistic `SELECT FOR UPDATE`, requiring UI conflict-merge UX.
 
@@ -85,14 +85,14 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 11. A React frontend sends a request with an incorrect JSON structure. How would you handle validation, error responses and field-level error messages using Spring Boot?
 1. **Concept:** Validate immutable Java `record` request DTOs with Jakarta Bean Validation (`@Valid`) and translate binding/Jackson parse exceptions in `@RestControllerAdvice` into RFC 9457 `ProblemDetail` + `fieldErrors`.
 2. **Architecture:** React Form -> Spring MVC binds JSON -> `MethodArgumentNotValidException` or `HttpMessageNotReadableException` -> Global advice maps field paths -> React binds errors beside form inputs.
-3. **Implementation:** [`AccountController.OnboardRequest`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/api/AccountController.java) enforces `@NotBlank`, `@Email`, `@PositiveOrZero`; global handler formats `{ status: 400, fieldErrors: { ... } }`.
+3. **Implementation:** [`AccountController.OnboardRequest`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/api/AccountController.java) enforces `@NotBlank`, `@Email`, `@PositiveOrZero`; [`BankingGlobalExceptionAutoConfiguration`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/observability/BankingGlobalExceptionAutoConfiguration.java) emits RFC 9457 `ProblemDetail` (`fieldErrors`, `malformed-json`, `traceId`).
 4. **Failure scenario:** Malformed enum values or bad types fail during Jackson parsing (`HttpMessageNotReadableException`) *before* `@Valid`, returning `500` or internal class names if unmapped.
 5. **Trade-off:** Structured `ProblemDetail` decouples UI validation rendering from raw Java validation messages, easing localization.
 
 #### 12. Your backend returns HTTP 500, but the frontend displays only a generic error. How would you implement centralized exception handling and meaningful error reporting?
 1. **Concept:** Centralize error serialization in `@RestControllerAdvice` emitting sanitized domain error codes, safe user messages, and OpenTelemetry `traceId` while logging full stacks internally.
 2. **Architecture:** Service exception -> `@RestControllerAdvice` inspects domain hierarchy & Micrometer `Tracer.currentSpan().context().traceId()` -> logs stack -> emits `{ code, message, traceId }` -> React renders actionable alert + copyable `traceId`.
-3. **Implementation:** Wire [`banking-observability`](shared-platform/observability/banking-observability/pom.xml) tracing context into `@RestControllerAdvice`; React error hook extracts `traceId` for support triage.
+3. **Implementation:** Implemented in [`BankingGlobalExceptionAutoConfiguration`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/observability/BankingGlobalExceptionAutoConfiguration.java) injecting Micrometer `Tracer` to stamp `traceId` on every `ProblemDetail` response cleanly.
 4. **Failure scenario:** Returning `ex.getMessage()` verbatim leaks SQL schema constraints (`PSQLException`) or file paths to attackers.
 5. **Trade-off:** Sanitizing `5xx` details behind `traceId` protects security compliance while giving SREs instant trace lookup in Grafana Tempo.
 
@@ -106,7 +106,7 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 14. A React component triggers the same API request multiple times during rendering. How would you investigate and fix the problem?
 1. **Concept:** Identify whether duplicate calls originate from React `<StrictMode>` dev double-effects, unstable reference dependencies (`{}` or `() => ...`) in `useEffect`, or missing `AbortController` cleanup.
 2. **Architecture:** Inspect Network initiator + React DevTools Profiler -> stabilize callback/query dependencies -> clean up in-flight requests via `AbortController` on unmount/re-run.
-3. **Implementation:** Custom hook checks `useEffect(() => { const ac = new AbortController(); fetch(..., { signal: ac.signal }); return () => ac.abort(); }, [primitiveKey])` in [`shared-kit/src/hooks.js`](shared-platform/frontend/shared-kit/src/hooks.js).
+3. **Implementation:** Implemented inside `useApi(url)` in [`shared-kit/src/hooks.js`](shared-platform/frontend/shared-kit/src/hooks.js) using `AbortController` cancellation on re-fetch/unmount and `axios.isCancel` filtering.
 4. **Failure scenario:** Putting `setData` object or non-memoized `options` inside `useEffect` deps creates an infinite request loop hammering backend APIs.
 5. **Trade-off:** Explicit primitive dependency keys + `AbortController` fix leaks and StrictMode double-fetches cleanly without removing StrictMode safety checks.
 
@@ -120,7 +120,7 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 16. You need to upload large KYC documents from React to Spring Boot. How would you implement secure multipart upload, size validation and storage?
 1. **Concept:** Offload binary bytes using **short-lived S3 pre-signed PUT URLs** (preferred) or stream `multipart/form-data` directly to object storage while validating magic bytes, size caps, and AV status.
 2. **Architecture:** React asks backend for pre-signed S3 URL -> uploads encrypted file directly to S3 with progress -> confirms upload -> Spring Boot records metadata & triggers async Kafka malware/OCR scan.
-3. **Implementation:** Cap `spring.servlet.multipart.max-file-size=20MB` if proxied, verify MIME magic bytes (Apache Tika, never filename extension), store under random UUID key outside app servers.
+3. **Implementation:** Implemented `POST /api/v1/onboarding/kyc-documents` in [`AccountController`](poc-1-account-management/account-platform-service/src/main/java/com/banking/poc1/api/AccountController.java) verifying size (`<= 5MB`) + PDF/PNG/JPEG magic bytes (`detectSafeMagicType`) and returning a UUID receipt + `413` handling in [`BankingGlobalExceptionAutoConfiguration`](shared-platform/observability/banking-observability/src/main/java/com/banking/platform/observability/BankingGlobalExceptionAutoConfiguration.java).
 4. **Failure scenario:** Calling `file.getBytes()` buffers huge PDFs inside heap causing `OutOfMemoryError`, or trusting client `Content-Type` lets attackers upload executable HTML/scripts.
 5. **Trade-off:** Pre-signed object-store uploads save Spring Boot RAM/threads completely vs. gateway-proxied streaming required for strict synchronous DLP inspection.
 
@@ -209,7 +209,7 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 28. How would you prevent XSS attacks when React renders user-generated HTML received from Spring Boot?
 1. **Concept:** Rely on React JSX auto-escaping for plain text; when rich HTML is required, sanitize both server-side and client-side (`DOMPurify`), enforce strict `Content-Security-Policy`, and reject `javascript:` URIs.
 2. **Architecture:** Input -> Spring Boot OWASP HTML Sanitizer strips scripts/handlers -> Output -> React runs `DOMPurify.sanitize(html)` -> Gateway emits strict `Content-Security-Policy: script-src 'self'`.
-3. **Implementation:** Zero raw `dangerouslySetInnerHTML` in [`shared-kit`](shared-platform/frontend/shared-kit/src/BankingShell.jsx); validate dynamic link `href` schemes with `new URL()` allowing only `https:`/`http:`.
+3. **Implementation:** Zero raw `dangerouslySetInnerHTML` in [`shared-kit`](shared-platform/frontend/shared-kit/src/BankingShell.jsx); `sanitizeSafeUrl()` in [`hooks.js`](shared-platform/frontend/shared-kit/src/hooks.js) enforces `https:`/`http:` scheme validation.
 4. **Failure scenario:** Blacklist regex `<script>` checks allow `<img src=x onerror=...>` or `<a href="javascript:...">` payloads to execute stolen-session scripts.
 5. **Trade-off:** Rendering structured Markdown/JSON AST avoids HTML parser bypasses altogether compared to sanitized raw HTML.
 
@@ -309,7 +309,7 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 41. After a deployment, React works correctly but Spring Boot APIs return CORS errors. How would you investigate and fix the configuration?
 1. **Concept:** CORS headers apply to cross-origin browser calls and preflight `OPTIONS` requests (which carry zero JWTs); permit `OPTIONS` before authentication filters and configure CORS once at Edge Gateway.
 2. **Architecture:** Inspect DevTools Network `OPTIONS` response -> verify `Access-Control-Allow-Origin` single exact origin (no duplicate headers, no `*` with credentials) -> fix Gateway `globalcors` and permit `HttpMethod.OPTIONS`.
-3. **Implementation:** Centralize CORS only in Spring Cloud Gateway (never duplicated in downstream POCs or NGINX concurrently) and allow `OPTIONS` preflight in `BankingSecurityAutoConfiguration`.
+3. **Implementation:** Centralized under `globalcors` in Gateway [`application.yml`](shared-platform/api-gateway/src/main/resources/application.yml) with `HttpMethod.OPTIONS` permitAll in [`BankingSecurityAutoConfiguration`](shared-platform/security/jwt-security/src/main/java/com/banking/platform/security/jwt/BankingSecurityAutoConfiguration.java).
 4. **Failure scenario:** Setting `Access-Control-Allow-Origin` in BOTH NGINX and Spring Boot emits two comma-joined headers (`url, url`) which browsers reject automatically.
 5. **Trade-off:** Serving UI and APIs behind a unified NGINX/Ingress origin (`nginx-ec2.conf`) eliminates cross-origin CORS preflights completely vs. cross-domain rules.
 
@@ -517,7 +517,7 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 69. How would you implement error boundaries? Which types of errors do they not catch?
 1. **Concept:** Error Boundaries are class components implementing `static getDerivedStateFromError(error)` and `componentDidCatch(error, info)` that catch render/lifecycle/constructor exceptions below them; they **do NOT catch** async errors (`setTimeout`, Promises), event handlers (`onClick`), SSR errors, or errors inside the boundary itself.
 2. **Architecture:** Place coarse root `<ErrorBoundary>` (full-page reload + trace log) and granular per-widget `<ErrorBoundary>` (isolated retry button so broken chart never breaks Payments).
-3. **Implementation:** Reusable `<ErrorBoundary>` in [`shared-kit/src/components.jsx`](shared-platform/frontend/shared-kit/src/BankingShell.jsx) + `try/catch` inside async event/API hooks (`useApi` surfaces async failures cleanly into boundary/toast state).
+3. **Implementation:** Implemented [`BankingErrorBoundary`](shared-platform/frontend/shared-kit/src/BankingShell.jsx) (`getDerivedStateFromError`, `componentDidCatch`, Retry reset) + `React.lazy`/`<Suspense>` `LazySagaTimeline` + `AbortController` `try/catch` in [`hooks.js`](shared-platform/frontend/shared-kit/src/hooks.js).
 4. **Failure scenario:** Assuming an `<ErrorBoundary>` catches `onClick={async () => ...}` uncaught rejections leaves broken buttons failing silently.
 5. **Trade-off:** Granular widget boundaries isolate blast radius cleanly vs. single top-level boundary crashing the whole portal on minor widget faults.
 
@@ -715,14 +715,14 @@ Every answer follows the 5-step Senior Architect structure: **1. Concept** · **
 #### 95. Explain structured concurrency in Java 21. What problem does it attempt to solve?
 1. **Concept:** Structured Concurrency (`StructuredTaskScope` — Preview in JDK 21 JEP 453) binds the **lifetime of concurrent subtasks strictly to the lexical `try-with-resources` scope** that spawned them, guaranteeing automatic cancellation, error propagation, and zero leaked orphan threads.
 2. **Architecture:** Unstructured `ExecutorService.submit()` can leave subtask B running orphaned consuming DB/HTTP resources after subtask A already failed; `StructuredTaskScope.ShutdownOnFailure` cancels siblings instantly on first failure and `join().throwIfFailed()` aggregates cleanly.
-3. **Implementation:** Pair `ShutdownOnFailure` (e.g., parallel KYC + Balance + Risk check where all must succeed) or `ShutdownOnSuccess` (hedged fastest mirror read) using `--enable-preview` cleanly, or structured `CompletableFuture.allOf` / Reactor `Mono.zip` in GA APIs.
+3. **Implementation:** Implemented `evaluateWithStructuredConcurrency(tenantId)` using `StructuredTaskScope.ShutdownOnFailure` + `--enable-preview` in [`Java21LanguageLab`](java-spring-lab/java21-concurrency/src/main/java/com/banking/lab/concurrency/Java21LanguageLab.java), tested in [`Java21AndConcurrencyTest`](java-spring-lab/java21-concurrency/src/test/java/com/banking/lab/concurrency/Java21AndConcurrencyTest.java).
 4. **Failure scenario:** Forgetting to cancel sibling futures when one fails under `ExecutorService` creates zombie threads leaking sockets and polluting logs long after HTTP request aborted.
 5. **Trade-off:** `StructuredTaskScope` simplifies observability (nested JFR/thread dumps) and cancellation safety dramatically vs. manual future bookkeeping, though preview API in Java 21 requires `--enable-preview` until finalized.
 
 #### 96. What are scoped values in Java 21? How do they differ from ThreadLocal?
 1. **Concept:** `ScopedValue<T>` (Preview in JDK 21 JEP 446) binds **immutable** per-execution context data (`ScopedValue.where(CURRENT_TENANT, id).run(...)`) restricted strictly to a bounded dynamic scope—eliminating `ThreadLocal`'s mutability, unbounded memory leaks, and expensive inheritance copy across millions of virtual threads.
 2. **Architecture:** Request enters Filter -> binds `ScopedValue` for authenticated `UserContext` / `TraceId` -> automatically visible to child tasks inside `StructuredTaskScope` -> automatically unbound when `run`/`call` exits!
-3. **Implementation:** Replace `ThreadLocal` leaks (`clear()` easily forgotten) on Java 21+ with `ScopedValue` inside structured virtual-thread fan-outs, or Spring `Observation` context propagation.
+3. **Implementation:** Implemented `TENANT_CONTEXT` (`ScopedValue.newInstance()`) bound via `ScopedValue.where(TENANT_CONTEXT, tenantId).call(...)` across `StructuredTaskScope` subtasks in [`Java21LanguageLab`](java-spring-lab/java21-concurrency/src/main/java/com/banking/lab/concurrency/Java21LanguageLab.java).
 4. **Failure scenario:** Creating `InheritableThreadLocal` across 100,000 virtual threads clones parent ThreadLocal maps per thread causing massive GC churn and forgotten `.remove()` leaks.
 5. **Trade-off:** `ScopedValue` gives safe O(1) immutable sharing & zero leaks across virtual threads vs. mutable long-lived pooled `ThreadLocal` caches (`SimpleDateFormat` etc.).
 

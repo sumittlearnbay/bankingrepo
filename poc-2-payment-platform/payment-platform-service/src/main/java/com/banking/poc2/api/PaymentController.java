@@ -4,7 +4,13 @@ import com.banking.platform.saga.SagaModels.SagaInstance;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService.PaymentStreamEvent;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService.PreCheckQuote;
+import com.banking.poc2.domain.PaymentDomain.PaymentOrder;
+import com.banking.poc2.domain.PaymentDomain.PaymentOrderRepository;
 import com.banking.poc2.service.PaymentSagaService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
@@ -30,15 +36,19 @@ public class PaymentController {
             @NotBlank String receiverAccount,
             @Positive BigDecimal amount,
             boolean failLedger) {}
+    public record PagedPaymentsResponse(List<PaymentOrder> items, int page, int size, long totalElements, int totalPages, boolean hasNext) {}
 
     private final PaymentSagaService paymentSagaService;
     private final ReactivePaymentClientAndStreamService reactiveClient;
+    private final PaymentOrderRepository paymentOrderRepo;
 
     public PaymentController(
             PaymentSagaService paymentSagaService,
-            ReactivePaymentClientAndStreamService reactiveClient) {
+            ReactivePaymentClientAndStreamService reactiveClient,
+            PaymentOrderRepository paymentOrderRepo) {
         this.paymentSagaService = paymentSagaService;
         this.reactiveClient = reactiveClient;
+        this.paymentOrderRepo = paymentOrderRepo;
     }
 
     @PostMapping
@@ -80,5 +90,18 @@ public class PaymentController {
     @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
     public Flux<PaymentStreamEvent> streamPayments() {
         return reactiveClient.streamPayments();
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('CUSTOMER','OPERATOR','ADMIN')")
+    public PagedPaymentsResponse listPaymentsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        int clamped = Math.min(Math.max(size, 1), 100);
+        Page<PaymentOrder> slice = paymentOrderRepo.findAll(
+                PageRequest.of(Math.max(page, 0), clamped, Sort.by(Sort.Direction.ASC, "paymentId")));
+        return new PagedPaymentsResponse(
+                slice.getContent(), slice.getNumber(), slice.getSize(),
+                slice.getTotalElements(), slice.getTotalPages(), slice.hasNext());
     }
 }

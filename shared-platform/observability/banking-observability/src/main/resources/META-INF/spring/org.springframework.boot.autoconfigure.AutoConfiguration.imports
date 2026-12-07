@@ -1,1 +1,2 @@
 com.banking.platform.observability.BankingResilienceAndSearchAutoConfiguration
+com.banking.platform.observability.BankingGlobalExceptionAutoConfiguration

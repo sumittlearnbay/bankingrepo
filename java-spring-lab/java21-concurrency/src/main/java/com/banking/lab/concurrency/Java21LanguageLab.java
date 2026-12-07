@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.SequencedCollection;
 import java.util.SequencedMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.StructuredTaskScope;
 
 public final class Java21LanguageLab {
 
@@ -42,5 +44,31 @@ public final class Java21LanguageLab {
         checkpoints.putFirst("STEP_1", "CUSTOMER_REGISTERED");
         checkpoints.putLast("STEP_3", "ACCOUNT_ACTIVATED");
         return checkpoints;
+    }
+
+    public static final ScopedValue<String> TENANT_CONTEXT = ScopedValue.newInstance();
+
+    public record StructuredSummary(String tenantId, String accountStatus, String riskTier) {}
+
+    /**
+     * Java 21 ScopedValue + StructuredTaskScope.ShutdownOnFailure (JEP 446 / JEP 453).
+     */
+    public static StructuredSummary evaluateWithStructuredConcurrency(String tenantId) throws Exception {
+        return ScopedValue.where(TENANT_CONTEXT, tenantId).call(() -> {
+            try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+                StructuredTaskScope.Subtask<String> accountTask = scope.fork(() ->
+                        "ACTIVE_FOR_" + TENANT_CONTEXT.get());
+                StructuredTaskScope.Subtask<String> riskTask = scope.fork(() ->
+                        "LOW_RISK_" + TENANT_CONTEXT.get());
+                scope.join();
+                scope.throwIfFailed();
+                return new StructuredSummary(TENANT_CONTEXT.get(), accountTask.get(), riskTask.get());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            } catch (ExecutionException e) {
+                throw new IllegalStateException("Structured subtask failed", e.getCause());
+            }
+        });
     }
 }

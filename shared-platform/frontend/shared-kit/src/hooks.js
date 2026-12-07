@@ -16,7 +16,34 @@ export const BankingAuthContext = createContext({
   gatewayUrl: 'http://localhost:8080',
   keycloakUrl: 'http://localhost:8180',
   realm: 'enterprise-banking',
+  onRefreshToken: null,
 });
+
+// Single-flight mutex so concurrent 401 responses share one refresh request cleanly
+let inFlightRefreshPromise = null;
+
+export function refreshAccessTokenSingleFlight(refreshFn) {
+  if (!refreshFn) return Promise.resolve(null);
+  if (!inFlightRefreshPromise) {
+    inFlightRefreshPromise = Promise.resolve()
+      .then(() => refreshFn())
+      .finally(() => {
+        inFlightRefreshPromise = null;
+      });
+  }
+  return inFlightRefreshPromise;
+}
+
+// XSS guard for dynamic URLs rendered into links
+export function sanitizeSafeUrl(rawUrl, fallback = '#') {
+  if (!rawUrl || typeof rawUrl !== 'string') return fallback;
+  try {
+    const parsed = new URL(rawUrl, 'http://localhost');
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? rawUrl : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function useAuth() {
   const { username, roles, accessToken, isAuthenticated, setSession, clearSession } = useAuthStore();
@@ -56,14 +83,32 @@ export function useAxiosInterceptor() {
   const instance = useMemo(() => axios.create({ baseURL: ctx.gatewayUrl }), [ctx.gatewayUrl]);
 
   useEffect(() => {
-    const id = instance.interceptors.request.use((config) => {
+    const reqId = instance.interceptors.request.use((config) => {
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
       return config;
     });
-    return () => instance.interceptors.request.eject(id);
-  }, [instance, token]);
+    const resId = instance.interceptors.response.use(
+      (res) => res,
+      async (error) => {
+        const original = error?.config;
+        if (error?.response?.status === 401 && original && !original._retried && ctx.onRefreshToken) {
+          original._retried = true;
+          const nextToken = await refreshAccessTokenSingleFlight(ctx.onRefreshToken);
+          if (nextToken) {
+            original.headers.Authorization = `Bearer ${nextToken}`;
+            return instance(original);
+          }
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => {
+      instance.interceptors.request.eject(reqId);
+      instance.interceptors.response.eject(resId);
+    };
+  }, [instance, token, ctx.onRefreshToken]);
 
   return instance;
 }
@@ -73,19 +118,33 @@ export function useApi(url) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const abortRef = useRef(null);
 
   const fetchNow = useCallback(async () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await client.get(url);
+      const res = await client.get(url, { signal: controller.signal });
       setData(res.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed');
+      if (!axios.isCancel(e) && e?.name !== 'CanceledError') {
+        setError(e instanceof Error ? e.message : 'Request failed');
+      }
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, [client, url]);
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, [url]);
 
   return { data, loading, error, refetch: fetchNow };
 }

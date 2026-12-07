@@ -19,6 +19,8 @@ public final class PaymentDomain {
         @Id private String accountId;
         private BigDecimal availableBalance;
         private BigDecimal reservedBalance;
+        @Version
+        private Long version;
 
         public WalletAccount() {}
         public WalletAccount(String accountId, BigDecimal availableBalance) {
@@ -31,6 +33,7 @@ public final class PaymentDomain {
         public void setAvailableBalance(BigDecimal v) { this.availableBalance = v; }
         public BigDecimal getReservedBalance() { return reservedBalance; }
         public void setReservedBalance(BigDecimal v) { this.reservedBalance = v; }
+        public Long getVersion() { return version; }
     }
 
     @Entity @Table(name = "poc2_payments")

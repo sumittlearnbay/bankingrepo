@@ -100,4 +100,12 @@ class Java21AndConcurrencyTest {
         assertEquals(4, summary.scores().size());
         assertTrue(summary.totalScore() >= 0);
     }
+
+    @Test
+    void demonstratesJava21StructuredConcurrencyAndScopedValue() throws Exception {
+        var summary = Java21LanguageLab.evaluateWithStructuredConcurrency("TENANT-US-01");
+        assertEquals("TENANT-US-01", summary.tenantId());
+        assertEquals("ACTIVE_FOR_TENANT-US-01", summary.accountStatus());
+        assertEquals("LOW_RISK_TENANT-US-01", summary.riskTier());
+    }
 }

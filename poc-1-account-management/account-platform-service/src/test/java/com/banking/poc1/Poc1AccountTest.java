@@ -30,6 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFunction;
@@ -44,7 +45,10 @@ import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,7 +91,8 @@ class Poc1AccountTest {
         assertEquals(ok.getSagaId(), dup.getSagaId());
 
         // 2. Concurrent balance updates using Virtual Threads + ReentrantLock
-        String accountId = accountRepo.findAll().getFirst().getAccountId();
+        String aliceCustId = customerRepo.findByEmail("alice@bank.local").orElseThrow().getCustomerId();
+        String accountId = accountRepo.findByCustomerId(aliceCustId).orElseThrow().getAccountId();
         int threads = 25;
         CountDownLatch latch = new CountDownLatch(threads);
         try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -205,5 +210,66 @@ class Poc1AccountTest {
                 .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
                 .verifyComplete();
         assertNotNull(reactiveKyc.circuitBreakerStatus().state());
+    }
+
+    @Test
+    void verifiesValidationProblemDetailOptimisticLockPaginationAndKycUpload() throws Exception {
+        // 1. Validation ProblemDetail with fieldErrors + traceId (Q11, Q12)
+        mockMvc.perform(post("/api/v1/onboarding")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idempotencyKey\":\"\",\"fullName\":\"\",\"email\":\"not-an-email\",\"initialDeposit\":-5,\"simulateFailure\":false}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Request validation failed"))
+                .andExpect(jsonPath("$.fieldErrors.email").exists())
+                .andExpect(jsonPath("$.traceId").exists());
+
+        // 2. JPA @Version optimistic locking -> 200 then 409 Conflict (Q6)
+        BankAccountEntity acc = accountRepo.save(new BankAccountEntity("ACC-VER-1", "CUST-V1", "USD", new BigDecimal("100.00")));
+        long initialVer = acc.getVersion() != null ? acc.getVersion() : 0L;
+
+        mockMvc.perform(put("/api/v1/onboarding/accounts/ACC-VER-1/versioned")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":" + initialVer + ",\"newBalance\":250.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance").value(250.00))
+                .andExpect(jsonPath("$.version").value(initialVer + 1));
+
+        mockMvc.perform(put("/api/v1/onboarding/accounts/ACC-VER-1/versioned")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":" + initialVer + ",\"newBalance\":999.00}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Concurrent update conflict"))
+                .andExpect(jsonPath("$.traceId").exists());
+
+        // 3. Pagination endpoint (Q5, Q17)
+        mockMvc.perform(get("/api/v1/onboarding/accounts/page?page=0&size=2")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.totalElements").isNumber());
+
+        // 4. Multipart KYC magic-byte verification (Q16)
+        MockMultipartFile validPdf = new MockMultipartFile(
+                "file", "passport.pdf", "application/pdf",
+                new byte[]{0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37});
+        mockMvc.perform(multipart("/api/v1/onboarding/kyc-documents")
+                        .file(validPdf)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.detectedType").value("application/pdf"))
+                .andExpect(jsonPath("$.originalFilename").value("passport.pdf"));
+
+        MockMultipartFile badExe = new MockMultipartFile(
+                "file", "payload.pdf", "application/pdf",
+                new byte[]{0x4D, 0x5A, 0x00, 0x01});
+        mockMvc.perform(multipart("/api/v1/onboarding/kyc-documents")
+                        .file(badExe)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid request parameter"));
     }
 }

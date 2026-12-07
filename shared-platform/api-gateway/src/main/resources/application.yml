@@ -17,6 +17,20 @@ spring:
     gateway:
       server:
         webflux:
+          globalcors:
+            corsConfigurations:
+              '[/**]':
+                allowedOrigins:
+                  - ${CORS_ALLOWED_ORIGIN_1:http://localhost:3001}
+                  - ${CORS_ALLOWED_ORIGIN_2:http://localhost:3002}
+                  - ${CORS_ALLOWED_ORIGIN_3:http://localhost:3003}
+                  - ${CORS_ALLOWED_ORIGIN_4:http://localhost:3004}
+                  - ${CORS_ALLOWED_ORIGIN_5:http://localhost:3005}
+                  - ${CORS_ALLOWED_ORIGIN_6:http://localhost:3006}
+                allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowedHeaders: "*"
+                exposedHeaders: [ETag, X-Trace-Id]
+                maxAge: 3600
           routes:
             - id: poc1-account
               uri: ${POC1_URI:http://localhost:8081}
