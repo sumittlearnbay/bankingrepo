@@ -20,6 +20,9 @@ services:
     environment:
       BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
       BANKING_POC2_FX_RISK_BASE_URL: http://poc5-fraud-reactive:8088
+      AWS_EC2_DEPLOY_MODE: "true"
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_LAMBDA_PAYMENT_URL: ${AWS_LAMBDA_PAYMENT_URL:-http://localhost:9002/2015-03-31/functions/function/invocations}
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,6 +49,9 @@ services:
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking_dev_password
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      AWS_EC2_DEPLOY_MODE: "true"
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_LAMBDA_SETTLEMENT_URL: ${AWS_LAMBDA_SETTLEMENT_URL:-http://localhost:9004/2015-03-31/functions/function/invocations}
     depends_on:
       postgres:
         condition: service_healthy

@@ -56,6 +56,10 @@ public final class PaymentDomain {
             this.createdAt = Instant.now();
         }
         public String getPaymentId() { return paymentId; }
+        public String getSenderAccount() { return senderAccount; }
+        public String getReceiverAccount() { return receiverAccount; }
+        public BigDecimal getAmount() { return amount; }
+        public Instant getCreatedAt() { return createdAt; }
         public PaymentStatus getStatus() { return status; }
         public void setStatus(PaymentStatus status) { this.status = status; }
     }

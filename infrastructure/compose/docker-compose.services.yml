@@ -40,6 +40,9 @@ services:
       DB_HOST: postgres
       KAFKA_SERVERS: kafka:9092
       BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_EC2_DEPLOY_MODE: ${AWS_EC2_DEPLOY_MODE:-false}
+      AWS_LAMBDA_PAYMENT_URL: ${AWS_LAMBDA_PAYMENT_URL:-http://localhost:9002/2015-03-31/functions/function/invocations}
 
   poc3-integration:
     build:
@@ -60,6 +63,9 @@ services:
     ports: ["8084:8084", "9094:9094"]
     environment:
       BANKING_ELASTICSEARCH_URI: http://elasticsearch:9200
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_EC2_DEPLOY_MODE: ${AWS_EC2_DEPLOY_MODE:-false}
+      AWS_LAMBDA_SETTLEMENT_URL: ${AWS_LAMBDA_SETTLEMENT_URL:-http://localhost:9004/2015-03-31/functions/function/invocations}
 
   poc5-fraud:
     build:

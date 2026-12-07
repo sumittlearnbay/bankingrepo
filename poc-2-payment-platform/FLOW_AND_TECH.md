@@ -35,7 +35,8 @@ sequenceDiagram
 | **Concurrency & Locking** | Per-wallet `ReentrantLock` preventing concurrent double-spend / negative balances |
 | **Security & Saga** | RS256 JWT + `@PreAuthorize`, `SagaOrchestrator` with 4-stage reverse compensation |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useActionState`, `useOptimistic`, `useTransition`, `useSyncExternalStore`, `useEffectEvent`, `useCallback`, `useEffect`), `EventSource` SSE, Vite 6 |
-| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc2-payments.json`), Docker, Helm (`values-poc2.yaml`), Istio, AWS EC2 (`/poc2/` + SSE `proxy_buffering off`) |
+| **Spring Batch 6 + AWS Lambda** | Spring Batch `6.1.0` (`PaymentReconciliationBatchConfig`: `paymentOutboxRelayStep` -> chunk `<PaymentOrder, ElasticBankingDocument>` -> `paymentAwsLambdaNotifyStep`) + `Poc2AwsCloudService` (`WebClient` -> Lambda Function URL via `poc2-aws-lambda-cb` CB) |
+| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc2-payments.json`), Elasticsearch (`poc2-payments`), Docker, Helm (`values-poc2.yaml`), Istio, AWS EC2 + Lambda Terraform ([`lambda.tf`](../infrastructure/aws-ec2/terraform/lambda.tf)) |
 
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
 

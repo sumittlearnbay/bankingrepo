@@ -30,3 +30,8 @@ Or from Linux/macOS:
 - **API Gateway & SSE Streams:** `http://<EC2_PUBLIC_IP>/api/...` (`proxy_buffering off` for WebFlux `Flux` SSE)
 - **Grafana:** `http://<EC2_PUBLIC_IP>/grafana/` (`admin` / `admin`)
 - **Keycloak:** `http://<EC2_PUBLIC_IP>/auth/` (`admin` / `admin`)
+
+## 5. AWS Lambda Java 21 Serverless Functions (POC 2 & POC 4)
+- **Shared Serverless JAR:** [`infrastructure/aws-lambda`](../aws-lambda/pom.xml) implements [`BankingLambdaHandler`](../aws-lambda/src/main/java/com/banking/lambda/BankingLambdaHandler.java) (`RequestHandler<Map<String, Object>, Map<String, Object>>`) handling `POC2_PAYMENT_RECONCILIATION` (`poc2-payments`) and `POC4_SETTLEMENT_CLEARING` (`poc4-settlements`).
+- **Terraform Provisioning:** [`terraform/lambda.tf`](terraform/lambda.tf) provisions `poc2-payment-reconcile-lambda` and `poc4-settlement-clearing-lambda` (`runtime = "java21"`) plus HTTPS Lambda Function URLs (`poc2_lambda_url` and `poc4_lambda_url` in [`outputs.tf`](terraform/outputs.tf)).
+- **EC2 Container Wiring:** [`docker-compose.ec2.yml`](docker-compose.ec2.yml) injects `AWS_EC2_DEPLOY_MODE="true"`, `AWS_REGION`, `AWS_LAMBDA_PAYMENT_URL` (`poc2-payment`), and `AWS_LAMBDA_SETTLEMENT_URL` (`poc4-settlement`), called directly by Spring Batch 6 jobs (`paymentReconciliationJob` and `settlementClearingJob`) inside Resilience4j Circuit Breakers.

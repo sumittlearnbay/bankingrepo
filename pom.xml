@@ -33,6 +33,7 @@
         <module>poc-5-fraud-engine/fraud-engine-service</module>
         <module>poc-5-fraud-engine/fraud-reactive-stream-service</module>
         <module>poc-6-itsm-automation/itsm-automation-service</module>
+        <module>infrastructure/aws-lambda</module>
     </modules>
 
     <properties>

@@ -12,7 +12,17 @@ import com.banking.poc4.reactive.ReactiveSettlementNotifierService;
 import com.banking.poc4.reactive.SettlementFluxRepository;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
+import com.banking.poc4.cloud.Poc4AwsCloudService;
 import com.banking.poc4.service.SettlementSagaService;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
 import com.banking.poc4.xa.TwoPhaseCommitCoordinator;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -39,8 +49,14 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"spring.grpc.server.port=0"})
+@AutoConfigureMockMvc
 class Poc4SettlementTest {
 
     @TestConfiguration
@@ -62,6 +78,10 @@ class Poc4SettlementTest {
     @Autowired private ExecutionGraphQlService graphQlService;
     @Autowired private ReactiveSettlementNotifierService reactiveNotifier;
     @Autowired private SettlementFluxRepository settlementFluxRepo;
+    @Autowired private JobOperator jobOperator;
+    @Autowired @Qualifier("settlementClearingJob") private Job settlementClearingJob;
+    @Autowired private Poc4AwsCloudService cloudService;
+    @Autowired private MockMvc mockMvc;
 
     @Test
     void verifiesXaTwoPhaseCommitRollbackAndCommitPlusSagaOutboxAndReconciliation() throws Exception {
@@ -163,5 +183,54 @@ class Poc4SettlementTest {
                 .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
                 .verifyComplete();
         assertNotNull(reactiveNotifier.circuitBreakerStatus().state());
+    }
+
+    @Test
+    void verifiesSpringBatchElasticsearchLambdaAndEc2() throws Exception {
+        settlementService.settle("settle-batch-1", "SET-BATCH-1", new BigDecimal("1500.00"), false);
+
+        JobExecution execution = jobOperator.start(
+                settlementClearingJob,
+                new JobParametersBuilder().addLong("run.id", System.nanoTime()).toJobParameters()
+        );
+        assertEquals(BatchStatus.COMPLETED, execution.getStatus());
+        assertTrue(execution.getExecutionContext().getInt("indexedSettlementsCount", 0) >= 1);
+        assertNotNull(execution.getExecutionContext().getString("lambdaStatus", null));
+
+        StepVerifier.create(reactiveNotifier.searchSettlements("SET-BATCH-1", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+
+        ExchangeFunction lambdaOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"status\":\"LAMBDA_PROCESSED\",\"functionName\":\"poc4-settlement-clearing-lambda\",\"awsRequestId\":\"aws-req-400\",\"domain\":\"POC4_SETTLEMENT_CLEARING\",\"batchId\":\"B-400\",\"elasticIndex\":\"poc4-settlements\",\"ec2Origin\":\"i-0ec2test\",\"recordsProcessed\":4}")
+                .build());
+        StepVerifier.create(cloudService.invokeSettlementClearingLambda("B-400", 4, lambdaOk))
+                .assertNext(res -> {
+                    assertEquals("LAMBDA_PROCESSED", res.status());
+                    assertFalse(res.fallbackUsed());
+                    assertEquals(4, res.recordsProcessed());
+                }).verifyComplete();
+
+        ExchangeFunction lambdaDown = req -> Mono.error(new RuntimeException("Lambda endpoint offline"));
+        StepVerifier.create(cloudService.invokeSettlementClearingLambda("B-401", 2, lambdaDown))
+                .assertNext(res -> {
+                    assertEquals("LAMBDA_CB_FALLBACK", res.status());
+                    assertTrue(res.fallbackUsed());
+                    assertEquals("poc4-settlements", res.elasticIndex());
+                }).verifyComplete();
+
+        mockMvc.perform(post("/api/v1/settlements/batch/clearing")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobName").value("settlementClearingJob"))
+                .andExpect(jsonPath("$.batchStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.elasticIndex").value("poc4-settlements"));
+
+        mockMvc.perform(get("/api/v1/settlements/cloud/status")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.service").value("poc4-settlement-platform"))
+                .andExpect(jsonPath("$.elasticIndex").value("poc4-settlements"));
     }
 }

@@ -22,7 +22,8 @@ flowchart TB
 | **Saga & Outbox** | Shared `SagaOrchestrator` (reverse compensation on ledger & reservation), `SettlementOutbox` atomic write, `runFinancialReconciliation()` |
 | **Backend & Persistence** | Java 21, Spring Boot 4.2.0 MVC + Data JPA, PostgreSQL / H2 (`JdbcDataSource` XA), `TransactionTemplate` |
 | **Frontend (Pure React Hooks)** | React 19 `.jsx` (`useReducer`, `useOptimistic`, `useTransition`, `useCallback`), `BankingShell`, Vite 6 |
-| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc4-settlement.json`), Docker, Helm (`values-poc4.yaml`), Istio, AWS EC2 (`poc4_settlement` DB + `/poc4/`) |
+| **Spring Batch 6 + AWS Lambda** | Spring Batch `6.1.0` (`SettlementClearingBatchConfig`: chunk `<SettlementRecord, ElasticBankingDocument>` -> `settlementReconcileAndLambdaStep`) + `Poc4AwsCloudService` (`WebClient` -> Lambda Function URL via `poc4-aws-lambda-cb` CB) |
+| **Observability & Deploy** | OpenTelemetry, Prometheus, Grafana (`poc4-settlement.json`), Elasticsearch (`poc4-settlements`), Docker, Helm (`values-poc4.yaml`), Istio, AWS EC2 + Lambda Terraform ([`lambda.tf`](../infrastructure/aws-ec2/terraform/lambda.tf)) |
 
 - **UI & React Hooks Architecture:** See [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) and [COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md](../COMPLETE_UI_REACT_HOOKS_ARCHITECTURE.md).
 

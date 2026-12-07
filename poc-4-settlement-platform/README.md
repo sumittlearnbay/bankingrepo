@@ -28,6 +28,7 @@ flowchart TB
 - **GraphQL API ([`schema.graphqls`](settlement-service/src/main/resources/graphql/schema.graphqls), [`SettlementGraphQlController.java`](settlement-service/src/main/java/com/banking/poc4/graphql/SettlementGraphQlController.java)):** `settlements`, `reconciliationReport`, `settleBatch`, and `settlementEvents` subscription.
 - **Spring WebFlux & `WebClient` ([`ReactiveSettlementNotifierService.java`](settlement-service/src/main/java/com/banking/poc4/reactive/ReactiveSettlementNotifierService.java), [`SettlementController.java`](settlement-service/src/main/java/com/banking/poc4/api/SettlementController.java)):** Non-blocking clearing-house webhook dispatch (`.timeout(250ms)`, `Retry.backoff`, fallback) + live `/api/v1/settlements/reactive/stream` SSE.
 - **Settlement Saga & Reconciliation ([`SettlementSagaService.java`](settlement-service/src/main/java/com/banking/poc4/service/SettlementSagaService.java)):** `runFinancialReconciliation()` & `architectureComparison()`.
+- **Spring Batch 6, Elasticsearch, AWS Lambda & AWS EC2 ([`SettlementClearingBatchConfig.java`](settlement-service/src/main/java/com/banking/poc4/batch/SettlementClearingBatchConfig.java), [`Poc4AwsCloudService.java`](settlement-service/src/main/java/com/banking/poc4/cloud/Poc4AwsCloudService.java)):** 2-step `settlementClearingJob` (Chunk-oriented `<SettlementRecord, ElasticBankingDocument>` ES indexing into `poc4-settlements` + SSE emit -> Financial Reconciliation & AWS Lambda Function URL notify `/api/v1/settlements/batch/clearing`, `/lambda/clearing`, `/cloud/status`).
 - **Frontend ([`App.jsx`](frontend/src/App.jsx)):** Pure React 19 Hooks (`.jsx`).
 
 ## 3. Build, Test & Deployment
@@ -37,6 +38,6 @@ flowchart TB
 npm --prefix frontend run build
 ```
 
-- **Tests:** [`Poc4SettlementTest.java`](settlement-service/src/test/java/com/banking/poc4/Poc4SettlementTest.java) verifies Narayana XA commit/rollback, Saga compensation, balanced reconciliation, **gRPC**, **GraphQL**, and **WebFlux/`WebClient`**.
+- **Tests:** [`Poc4SettlementTest.java`](settlement-service/src/test/java/com/banking/poc4/Poc4SettlementTest.java) verifies Narayana XA commit/rollback, Saga compensation, balanced reconciliation, **gRPC**, **GraphQL**, **WebFlux/`WebClient`**, **Spring Batch 6**, **Elasticsearch**, **AWS Lambda**, and **AWS EC2**.
 - **Observability:** Grafana dashboard [`poc4-settlement.json`](../infrastructure/grafana/dashboards/poc4-settlement.json).
 - **Frontend Hooks & UI Guide:** [frontend/UI_AND_HOOKS.md](frontend/UI_AND_HOOKS.md) · **Detailed LLD:** [FLOW_AND_TECH.md](FLOW_AND_TECH.md)

@@ -10,7 +10,14 @@ import com.banking.poc2.reactive.PaymentFluxRepository;
 import com.banking.poc2.reactive.ReactivePaymentClientAndStreamService;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
+import com.banking.poc2.cloud.Poc2AwsCloudService;
 import com.banking.poc2.service.PaymentSagaService;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.beans.factory.annotation.Qualifier;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -43,6 +50,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -68,6 +76,9 @@ class Poc2PaymentTest {
     @Autowired private PaymentSagaService paymentService;
     @Autowired private WalletRepository walletRepo;
     @Autowired private OutboxRepository outboxRepo;
+    @Autowired private JobOperator jobOperator;
+    @Autowired @Qualifier("paymentReconciliationJob") private Job paymentReconciliationJob;
+    @Autowired private Poc2AwsCloudService cloudService;
     @Autowired private ReactivePaymentClientAndStreamService reactivePaymentService;
     @Autowired private PaymentFluxRepository paymentFluxRepo;
     @Autowired private PaymentGrpcServiceImpl grpcService;
@@ -213,5 +224,56 @@ class Poc2PaymentTest {
                 .andExpect(jsonPath("$.size").value(5))
                 .andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.totalElements").isNumber());
+    }
+
+    @Test
+    void verifiesSpringBatchElasticsearchLambdaAndEc2() throws Exception {
+        walletRepo.save(new WalletAccount("W-BATCH-A", new BigDecimal("600.00")));
+        walletRepo.save(new WalletAccount("W-BATCH-B", new BigDecimal("100.00")));
+        paymentService.executePayment("pay-batch-1", "W-BATCH-A", "W-BATCH-B", new BigDecimal("85.00"), false);
+
+        JobExecution execution = jobOperator.start(
+                paymentReconciliationJob,
+                new JobParametersBuilder().addLong("run.id", System.nanoTime()).toJobParameters()
+        );
+        assertEquals(BatchStatus.COMPLETED, execution.getStatus());
+        assertTrue(execution.getExecutionContext().getInt("indexedPaymentsCount", 0) >= 1);
+        assertNotNull(execution.getExecutionContext().getString("lambdaStatus", null));
+
+        StepVerifier.create(reactivePaymentService.searchPayments("W-BATCH-A", null))
+                .assertNext(sr -> assertTrue(sr.totalHits() >= 1))
+                .verifyComplete();
+
+        ExchangeFunction lambdaOk = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .body("{\"status\":\"LAMBDA_PROCESSED\",\"functionName\":\"poc2-payment-reconcile-lambda\",\"awsRequestId\":\"aws-req-200\",\"domain\":\"POC2_PAYMENT_RECONCILIATION\",\"batchId\":\"B-200\",\"elasticIndex\":\"poc2-payments\",\"ec2Origin\":\"i-0ec2test\",\"recordsProcessed\":3}")
+                .build());
+        StepVerifier.create(cloudService.invokePaymentReconciliationLambda("B-200", 3, lambdaOk))
+                .assertNext(res -> {
+                    assertEquals("LAMBDA_PROCESSED", res.status());
+                    assertFalse(res.fallbackUsed());
+                    assertEquals(3, res.recordsProcessed());
+                }).verifyComplete();
+
+        ExchangeFunction lambdaDown = req -> Mono.error(new RuntimeException("Lambda endpoint offline"));
+        StepVerifier.create(cloudService.invokePaymentReconciliationLambda("B-201", 2, lambdaDown))
+                .assertNext(res -> {
+                    assertEquals("LAMBDA_CB_FALLBACK", res.status());
+                    assertTrue(res.fallbackUsed());
+                    assertEquals("poc2-payments", res.elasticIndex());
+                }).verifyComplete();
+
+        mockMvc.perform(post("/api/v1/payments/batch/reconcile")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobName").value("paymentReconciliationJob"))
+                .andExpect(jsonPath("$.batchStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.elasticIndex").value("poc2-payments"));
+
+        mockMvc.perform(get("/api/v1/payments/cloud/status")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.service").value("poc2-payment-platform"))
+                .andExpect(jsonPath("$.elasticIndex").value("poc2-payments"));
     }
 }

@@ -36,6 +36,7 @@ flowchart LR
 - **GraphQL API ([`schema.graphqls`](payment-platform-service/src/main/resources/graphql/schema.graphqls), [`PaymentGraphQlController.java`](payment-platform-service/src/main/java/com/banking/poc2/graphql/PaymentGraphQlController.java)):** `wallets`, `walletById` (`@QueryMapping`), `executePayment` (`@MutationMapping`), and `paymentEvents` (`@SubscriptionMapping`).
 - **Spring WebFlux & `WebClient` ([`ReactivePaymentClientAndStreamService.java`](payment-platform-service/src/main/java/com/banking/poc2/reactive/ReactivePaymentClientAndStreamService.java)):** Async pre-check risk/FX quote (`Mono`) + live SSE stream (`Flux<PaymentStreamEvent>`).
 - **Idempotency, Concurrency & Outbox:** `ReentrantLock` double-spend prevention + `PaymentOutboxEvent` transactional outbox relay.
+- **Spring Batch 6, Elasticsearch, AWS Lambda & AWS EC2 ([`PaymentReconciliationBatchConfig.java`](payment-platform-service/src/main/java/com/banking/poc2/batch/PaymentReconciliationBatchConfig.java), [`Poc2AwsCloudService.java`](payment-platform-service/src/main/java/com/banking/poc2/cloud/Poc2AwsCloudService.java)):** 3-step `paymentReconciliationJob` (Outbox Relay Tasklet -> Chunk-oriented `<PaymentOrder, ElasticBankingDocument>` ES bulk indexing into `poc2-payments` + SSE emit -> Resilience4j-protected AWS Lambda Function URL notify from EC2).
 - **Frontend ([`App.jsx`](frontend/src/App.jsx)):** Pure React 19 Hooks (`.jsx`).
 
 ## 3. REST, WebFlux, GraphQL & gRPC APIs
@@ -47,6 +48,9 @@ flowchart LR
 | `WebFlux SSE` | `/api/v1/payments/reactive/stream` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Live reactive SSE `Flux<PaymentStreamEvent>` (`text/event-stream`) |
 | `GraphQL` | `/graphql` | `wallets`, `walletById`, `executePayment`, `paymentEvents` | Query, Mutation & Reactive Subscription |
 | `gRPC` | `:9092` (`PaymentGrpcService`) | `InitiatePayment`, `StreamPayments` | Protobuf RPC & server streaming |
+| `Spring Batch POST` | `/api/v1/payments/batch/reconcile` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Launches `paymentReconciliationJob` (Outbox + ES `poc2-payments` + Lambda) |
+| `AWS Lambda POST` | `/api/v1/payments/lambda/notify` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Invokes `poc2-payment-reconcile-lambda` Function URL w/ `poc2-aws-lambda-cb` CB |
+| `AWS EC2 GET` | `/api/v1/payments/cloud/status` | `CUSTOMER`, `OPERATOR`, `ADMIN` | Reports AWS EC2 deploy metadata, region, instance ID & Lambda CB state |
 
 ## 4. Build, Test & Deployment
 

@@ -14,9 +14,20 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  batch:
+    job:
+      enabled: false
   grpc:
     server:
       port: ${GRPC_PORT:9094}
   graphql:
     graphiql:
       enabled: true
+
+banking:
+  poc4:
+    aws:
+      lambda-url: ${AWS_LAMBDA_SETTLEMENT_URL:http://localhost:9004/2015-03-31/functions/function/invocations}
+      ec2-region: ${AWS_REGION:us-east-1}
+      ec2-instance-id: ${AWS_EC2_INSTANCE_ID:ec2-banking-suite-local}
+      ec2-deploy-mode: ${AWS_EC2_DEPLOY_MODE:false}
